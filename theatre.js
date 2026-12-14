@@ -23,6 +23,7 @@ const theatre = (() => {
   const norm = a => mul(a, 1 / (len(a) || 1))
   const inOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
   const outC = t => 1 - (1 - t) ** 3
+  const smooth = t => t * t * t * (t * (t * 6 - 15) + 10)
   const outBack = t => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2
   const span = (t, a, b) => clamp((t - a) / (b - a))
   const bell = (t, a, b) => Math.sin(span(t, a, b) * PI)
@@ -406,7 +407,7 @@ const theatre = (() => {
       surgeon: staff('surgeon'), assistant: staff('assistant'), nurse: staff('nurse'), anaes: staff('anaes'),
       wound: { marker: phase === 'idle' ? 0 : 1, cut: 0, jag: 0, glow: -1, open: 0, frame: 0, inside: 0, stitches: 0, staples: 0, scar: 0, fine: 0, gold: 0, star: 0, plasters: 0, bandage: 0, squash: 1 },
       ports: [], flyer: null, thread: null, taken: {}, pip: 0, iris: 0, scope: 0, robot: null,
-      patient: { sit: 0, wave: 0 }, monitor: { alarm: 0, referred: 0, label: null, color: null },
+      patient: { sit: 0, wave: 0, raise: 0, eyes: 0, mask: 0, nod: 0, look: 0, twitch: 0 }, focus: null, monitor: { alarm: 0, referred: 0, label: null, color: null },
       cheer: 0, tray: 0, shrug: 0, lasers: 0,
     }
   }
@@ -593,21 +594,39 @@ const theatre = (() => {
   ]
   const MISSES = {
     timeout: {
-      dur: 2000, zoom: 1.5, label: 'TIME UP',
-      cues: [[0, 'alarm'], [700, 'alarm'], [950, 'pat']],
+      // The patient stirs, the anaesthetist lifts the mask away and the
+      // patient props up slowly, still groggy, for a sleepy little wave.
+      dur: 3000, zoom: 1.3, label: 'TIME UP',
+      cues: [[0, 'alarm'], [650, 'alarm'], [1350, 'pat']],
       fx: [],
       pose(t, S) {
-        S.monitor.alarm = 1 - span(t, 1500, 2000) * .5
+        S.focus = [5.7, 8.7, 2.95]
+        S.monitor.alarm = 1 - span(t, 1800, 2600) * .5
         S.lampOn = t < 450 ? (Math.sin(t / 25) > 0 ? 1 : .35) : .45
         if (t > 300) S.lamp = add(site.p, [-1.4, -3, 1.4])
-        S.patient.sit = inOut(span(t, 250, 950))
-        S.patient.wave = span(t, 850, 1100)
         S.wound.marker = 1 - span(t, 200, 400)
-        const up = Math.min(1, bell(t, 100, 2000) * 2)
-        for (const p of [S.surgeon, S.assistant]) {
-          const fx = Math.cos(p.face), fy = Math.sin(p.face)
-          hold(p, 'lh', [p.x + fx * .35 - fy * .55, p.y + fy * .35 + fx * .55, 4.45], up)
-          hold(p, 'rh', [p.x + fx * .35 + fy * .55, p.y + fy * .35 - fx * .55, 4.45], up)
+        const p = S.patient
+        p.twitch = bell(t, 120, 520)
+        const flutter = Math.max(.35 * bell(t, 200, 470), .5 * bell(t, 600, 860))
+        const open = .6 * smooth(span(t, 950, 1450)) + .25 * smooth(span(t, 2150, 2550))
+        p.eyes = Math.max(flutter, open) * (1 - Math.max(bell(t, 1650, 1800), bell(t, 2620, 2760)))
+        p.mask = smooth(span(t, 620, 1050))
+        p.sit = smooth(span(t, 950, 2100))
+        // The head lags behind the back as it rises, then droops a little.
+        p.nod = -.3 * bell(t, 950, 1550) + .16 * smooth(span(t, 1500, 2150)) + .04 * Math.sin(t / 240) * span(t, 1500, 2100)
+        p.look = .4 * smooth(span(t, 1750, 2400))
+        p.raise = smooth(span(t, 2050, 2380)) * (1 - smooth(span(t, 2700, 3000)))
+        p.wave = Math.sin((t - 2150) / 105) * bell(t, 2150, 2780)
+        const reach = smooth(span(t, 280, 640)) * (1 - smooth(span(t, 1250, 1700)))
+        hold(S.anaes, 'rh', mixP([4.95, 8.2, 3.28], [4.05, 8.75, 3.75], p.mask), reach)
+        hold(S.anaes, 'lh', [4.6, 8.75, 3.0], reach * .8)
+        // The team startles, steps back and lowers their hands.
+        const startle = Math.min(1, bell(t, 60, 1500) * 1.7), back = smooth(span(t, 60, 450)) * .22
+        for (const who of [S.surgeon, S.assistant]) {
+          const fx = Math.cos(who.face), fy = Math.sin(who.face)
+          who.x -= fx * back; who.y -= fy * back
+          hold(who, 'lh', [who.x + fx * .7 - fy * .4, who.y + fy * .7 + fx * .4, 3.0], startle)
+          hold(who, 'rh', [who.x + fx * .7 + fy * .4, who.y + fy * .7 - fx * .4, 3.0], startle)
         }
       },
     },
@@ -641,7 +660,7 @@ const theatre = (() => {
     }
   }
   function confetti() {
-    const colors = ['#f6b72a', '#e0464f', '#3d68d8', '#2f8f83', '#7650d8', '#ffffff']
+    const colors = [...tiers.map(t => t.color), '#ffffff']
     for (let i = 0; i < 90; i++) {
       const a = rand() * TAU, r = rand() * 3.5
       parts.push({
@@ -832,15 +851,17 @@ const theatre = (() => {
 
   // ---------- the patient and the table ----------
   const breath = () => Math.sin(now / 1000 * TAU / 3.6) * .5 + .5
-  function patientArm(T, sit, wave) {
+  function patientArm(T, sit, raise, wave, twitch) {
     softBox(6.53, 9.16, 1.89, .92, 2.37, .105, '#c5d6e3', .09)
     softBox(6.57, 9.19, 2, .84, 2.29, .085, '#344d59', .09)
     const shoulder = T(5.8, 8.75, 2.46)
-    const lift = Math.sin(now / 148) * .33 * wave
-    const elbow = mixP([6.95, 9.55, 2.323], add(shoulder, [.62, .84, -.64]), sit)
-    const target = add(elbow, [.18 + lift, .77, 1.11])
-    const wrist = mixP([7.03, 10.85, 2.256], target, sit)
-    wrist[2] += Math.sin(PI * sit) * .45
+    // Off the arm board, the upper arm hangs at the side and the forearm
+    // rests on the lap. A raised forearm gives a small, slow wave.
+    const elbow = mixP([6.95, 9.55, 2.323], add(shoulder, [.55, .72, -.95]), sit)
+    const lap = add(elbow, [1.08, -.5, .16])
+    const up = add(elbow, [.22 + wave * .32, .3 - wave * .08, 1.1])
+    const wrist = mixP(mixP([7.03, 10.85, 2.256], lap, sit), up, raise)
+    wrist[2] += Math.sin(PI * sit) * .28 + twitch * .05
     const forward = norm(sub(wrist, elbow))
     const palm = add(wrist, mul(forward, .18))
     const side = norm([1, -forward[0] * forward[1], -forward[0] * forward[2]])
@@ -853,13 +874,14 @@ const theatre = (() => {
       segment(wrist, end, .143, .162, patientSkin)
       for (let i = 0; i < 4; i++) {
         const s = (i - 1.5) * .075, start = add(end, mul(side, s))
-        const tip = add(add(start, mul(forward, [.195, .259, .279, .237][i])), mul(side, s * (.2 + wave)))
+        const tip = add(add(add(start, mul(forward, [.195, .259, .279, .237][i] * (1 - .25 * twitch * (i % 2)))), mul(side, s * (.2 + .6 * raise))), [0, 0, twitch * .04 * ((i + 1) % 2)])
         segment(start, tip, .047, .038, patientSkin)
       }
       segment(add(wrist, mul(side, .109)), add(palm, mul(side, .213)), .077, .054, patientSkin)
     }, .2)
     // The line follows the wrist as the patient sits up.
-    const hub = add(wrist, [.03, .02 + .121 * sit, .147 * (1 - sit)])
+    const off = Math.max(sit, raise)
+    const hub = add(wrist, [.03, .02 + .121 * off, .147 * (1 - off)])
     const sag = mixP([6.98, 12.1, 1.61], [6.73, 11.9, 2.71], sit)
     cable(drip, add(drip, [0, 0, -1.05]), add(sag, [-.49, .3, -.46]), sag, .019, '#b4d7e4')
     cable(sag, add(sag, [.5, -.36, .38]), add(hub, [.35, .41, .14]), hub, .019, '#b4d7e4', { bias: .23 })
@@ -1010,30 +1032,30 @@ const theatre = (() => {
 
   function patient() {
     const p = S.patient, br = breath()
-    const sit = p.sit, ang = sit * 1.09
+    const sit = p.sit, ang = sit * .86
     const ca = Math.cos(ang), sa = Math.sin(ang)
     const T = (x, y, z) => x < 7.35 ? [7.35 + (x - 7.35) * ca + (z - 2.2) * sa * clamp((7.35 - x) / 1.12), y,
       2.2 - (x - 7.35) * sa + (z - 2.2) * mix(1, ca, clamp((7.35 - x) / .98))] : [x, y, z]
     table()
     drape(T, br)
-    const head = T(4.78, 8, 2.773 + sit * .145)
+    const head = T(4.78, 8, 2.773 + sit * .12)
     const r = .535, lying = sit < .5
     segment(T(5.14, 8, 2.64), T(5.42, 8, 2.535), .218, .248, patientSkin, '', -1.09)
-    const a = ang + .29 * (1 - sit)
+    const a = ang + .29 * (1 - sit) + p.nod
     const up = [-Math.cos(a), 0, Math.sin(a)], ahead = [Math.sin(a), 0, Math.cos(a)]
-    const turn = .32 + .16 * sit
+    const turn = .32 + .16 * sit + p.look
     put(sub(head, [r, r, r]), add(head, [r, r, r]), () => {
       const az = Math.atan2(-V[1], dot(V, ahead)) + turn
       const pitch = dot(V, up)
       const tilt = Math.atan2(up[0] * cs, up[2] * cp - up[0] * sn * sp)
-      figures.patientHead(Pv(head), cam.s * r, az, pitch, tilt, patientSkin, sit, site !== SITES.head)
+      figures.patientHead(Pv(head), cam.s * r, az, pitch, tilt, patientSkin, p.eyes, p.mask, site !== SITES.head)
     }, .34)
     // The port sits on the mask, a little below the face's equator. Retract
     // the elbow to the machine before the patient sits up to wave.
     const normal = add(mul(ahead, Math.cos(turn)), [0, Math.sin(turn), 0])
     const seal = add(head, mul(add(mul(up, -.34), mul(normal, 1.025)), r))
-    breathingCircuit(seal, normal, inOut(span(sit, 0, .4)))
-    patientArm(T, sit, p.wave)
+    breathingCircuit(seal, normal, p.mask)
+    patientArm(T, sit, p.raise, p.wave, p.twitch)
 
     // the operating site
     if (lying) {
@@ -1919,7 +1941,8 @@ const theatre = (() => {
     let zoom = 1, f = ROOM
     if (act && free?.phase === 'operating') {
       zoom = act.def.zoom * (act.def.orbit ? 1 : site.zoom || 1)
-      f = add(site.p, [0, 0, S.lift || 0])
+      f = S.focus || add(site.p, [0, 0, S.lift || 0])
+      if (S.focus) zoom = act.def.zoom
     }
     const target = fit * zoom
     const k = reframe || held != null || reducedMotion.matches || free?.phase === 'results' ? 1 : 1 - Math.exp(-dt * 7)

@@ -4,8 +4,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const source = ['demo.js', 'questions.js', 'scores.js'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('\n')
-const {tiers, samples, tierSize, normalize, matchAnswer, ranks, rankFor, dailyCases, distribution, compareScores} = vm.runInNewContext(
-  source + '\n;({tiers, samples, tierSize, normalize, matchAnswer, ranks, rankFor, dailyCases, distribution, compareScores})'
+const {tiers, samples, tierSize, normalize, matchAnswer, suggestions, ranks, rankFor, dailyCases, distribution, compareScores} = vm.runInNewContext(
+  source + '\n;({tiers, samples, tierSize, normalize, matchAnswer, suggestions, ranks, rankFor, dailyCases, distribution, compareScores})'
 )
 
 test('six increasing point values, seven varied daily cases', () => {
@@ -108,4 +108,32 @@ test('recognises everyday names and punctuation', () => {
   check('Body compounds', 'H₂O', 'Water')
   check('Long-term illness', "Parkinson's", 'Parkinson’s disease')
   check('Human bones', 'kneecap', 'Patella')
+})
+
+test('autocorrect handles swapped letters, plurals, sound-alike spellings and filler words', () => {
+  const check = (name, typed, label) => {
+    const match = matchAnswer(samples.find(q => q.name === name), typed)
+    assert.equal(match?.label, label, typed)
+    return match
+  }
+  assert.equal(check('Infections', 'pnuemonia', 'Pneumonia').corrected, true)
+  check('Infections', 'numonia', 'Pneumonia')
+  check('Long-term illness', 'alzhiemers', 'Alzheimer’s disease')
+  check('Long-term illness', 'celiac', 'Celiac disease')
+  check('Long-term illness', 'diabeties', 'Diabetes')
+  check('Feeling unwell', 'diarhea', 'Diarrhea')
+  check('Everyday sugars', 'cherry', 'Cherries')
+  check('Human bones', 'collar bone', 'Clavicle')
+  check('Medicines', 'benadril', 'Diphenhydramine')
+  check('Hormones', 'seratonin', 'Serotonin')
+})
+
+test('a two-letter fix must keep the first letter, and close calls are offered', () => {
+  const meds = samples.find(q => q.name === 'Medicines')
+  assert.equal(matchAnswer(meds, 'flovastatin'), null)
+  assert.deepEqual([...suggestions(meds, 'flovastatin')].sort(), ['Fluvastatin', 'Lovastatin'])
+  assert.deepEqual([...suggestions(meds, 'zzzz')], [])
+  const hormones = samples.find(q => q.name === 'Hormones')
+  assert.equal(matchAnswer(hormones, 'zelatonim'), null)
+  assert.equal(matchAnswer(hormones, 'melatonim').label, 'Melatonin')
 })

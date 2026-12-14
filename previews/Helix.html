@@ -141,7 +141,7 @@ header{display:flex;align-items:center;gap:16px;height:clamp(60px,8.8cqh,84px);p
 #score span{font-size:14px;color:var(--muted)}
 #dots{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;pointer-events:none}
 #dots span{width:12px;height:12px;border-radius:10px;background:#d5e2e3;transition:width .25s,background-color .25s}
-#dots span[style]{background:var(--c)}
+#dots span[style]{background:var(--shine);box-shadow:0 0 10px color-mix(in srgb,var(--c) 70%,transparent)}
 #dots .miss{background:repeating-linear-gradient(-45deg,#11292c55 0 2px,transparent 2px 4px);border:1px solid #11292c40}
 #dots .now{width:30px;background:var(--teal)}
 
@@ -181,7 +181,7 @@ header{display:flex;align-items:center;gap:16px;height:clamp(60px,8.8cqh,84px);p
 /* Start screen and score legend */
 .procedures{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .procedures li{display:grid;grid-template-columns:32px auto 1fr auto;align-items:center;gap:9px;font-size:14px;padding:6px;border-radius:12px}
-.procedures i{width:32px;height:32px;border-radius:10px;background:var(--c);color:var(--i);display:grid;place-items:center;box-shadow:inset 0 -2px 0 #0002}
+.procedures i{width:32px;height:32px;border-radius:10px;background:var(--shine);color:var(--i);display:grid;place-items:center;box-shadow:inset 0 -2px 0 #0002}
 .procedures i svg{width:20px;height:20px;stroke-width:2.1}
 .procedures span{color:var(--muted)}
 .procedures b{font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--c) 80%,#11292c);font-weight:800}
@@ -231,9 +231,9 @@ header{display:flex;align-items:center;gap:16px;height:clamp(60px,8.8cqh,84px);p
 #reveal .head{display:flex;align-items:center;gap:12px}
 #reveal .head small{display:block;font-size:14px;color:var(--muted)}
 #reveal .head strong{display:block;font-size:clamp(23px,2cqw,31px);font-weight:800;letter-spacing:-.035em;line-height:1.1}
-.medal{flex:none;width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:var(--c);color:var(--i);box-shadow:inset 0 -4px 0 #0003,0 6px 16px color-mix(in srgb,var(--c) 35%,transparent)}
+.medal{flex:none;width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:var(--shine);color:var(--i);box-shadow:inset 0 -4px 0 #0002,inset 0 2px 0 #fff6,0 8px 22px color-mix(in srgb,var(--c) 55%,transparent)}
 .medal svg{width:29px;height:29px;stroke-width:2.1}
-.medal.miss{--c:#d5dfe1;--i:#5a6f70;box-shadow:inset 0 -4px 0 #0001}
+.medal.miss{--c:#d5dfe1;--i:#5a6f70;background:var(--c);box-shadow:inset 0 -4px 0 #0001}
 .gain{flex:none;margin-left:auto;font-size:clamp(24px,2.3cqw,34px);font-weight:800;color:color-mix(in srgb,var(--c,#8a9b98) 78%,#11292c)}
 #reveal p+p{margin-top:calc(6px - var(--gap))}
 .typed{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -241,9 +241,21 @@ header{display:flex;align-items:center;gap:16px;height:clamp(60px,8.8cqh,84px);p
 #answers svg:last-child{margin-left:auto}
 .key{display:grid;gap:12px}
 .key .row{display:grid;grid-template-columns:10.5em 1fr;gap:10px;align-items:start;font-size:15px}
-.badge{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px 3px 7px;background:var(--c);color:var(--i);white-space:nowrap;justify-self:start}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px 3px 7px;background:var(--shine);color:var(--i);white-space:nowrap;justify-self:start;box-shadow:inset 0 1px 0 #fff5,0 3px 10px color-mix(in srgb,var(--c) 35%,transparent)}
 .badge svg{width:15px;height:15px;stroke-width:2.2}
 .badge.ghost{background:none;color:var(--muted);box-shadow:inset 0 0 0 1.5px #b9c5c9;padding:3px 10px}
+/* A glossy finish on every tier colour */
+[style*="--c"]{--shine:linear-gradient(150deg,color-mix(in srgb,var(--c) 62%,#fff) 0%,var(--c) 48%,color-mix(in srgb,var(--c) 82%,#3a0050) 100%)}
+/* The answer aura: a ring and a glow in the tier colour, stronger for rarer answers */
+.aura{position:absolute;z-index:5;pointer-events:none;left:0;top:0;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%}
+.aura.glow{background:radial-gradient(circle,color-mix(in srgb,var(--c) 70%,transparent) 0%,color-mix(in srgb,var(--c) 28%,transparent) 38%,transparent 68%)}
+.aura.ring{box-shadow:0 0 0 3px var(--c),0 0 26px 6px color-mix(in srgb,var(--c) 70%,transparent),inset 0 0 22px 4px color-mix(in srgb,var(--c) 55%,transparent)}
+.aura.spark{--s:10px;background:var(--c);box-shadow:0 0 12px 2px var(--c)}
+.aura.pop{width:auto;height:auto;margin:0;border-radius:999px;display:flex;align-items:baseline;gap:8px;padding:6px 20px 8px;font-weight:850;font-size:clamp(28px,3.2cqw,42px);letter-spacing:-.04em;line-height:1;background:var(--shine);color:var(--i);white-space:nowrap;box-shadow:inset 0 2px 0 #fff7,inset 0 -3px 0 #0002,0 0 0 4px #fff,0 0 38px 8px color-mix(in srgb,var(--c) 70%,transparent),0 12px 28px #0003}
+.aura.pop small{font-size:.46em;letter-spacing:0;font-weight:750}
+.aura.wash{inset:0;width:auto;height:auto;margin:0;border-radius:0;background:radial-gradient(ellipse at var(--x) var(--y),color-mix(in srgb,var(--c) 34%,transparent),transparent 70%);box-shadow:inset 0 0 90px 18px color-mix(in srgb,var(--c) 45%,transparent)}
+.input.lit{border-color:var(--c);box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 30%,transparent),0 0 34px color-mix(in srgb,var(--c) 60%,transparent)}
+.suggest{display:inline;font-weight:750;color:var(--teal);text-decoration:underline;text-underline-offset:3px;padding:0 2px;min-height:0}
 mark{background:#f6b72a55;border-radius:4px;padding:0 3px;font-weight:700;color:inherit}
 
 /* End of round */
@@ -719,12 +731,12 @@ textarea{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px soli
 // The author chooses the score once per answer, independent of response volume.
 // Each tier is a procedure. Rarer answers earn a finer operation and a faster recovery.
 const tiers = [
-  { name: 'First aid',    title: 'First aid',       points: 10,  color: '#b06a26', ink: '#ffffff', icon: 'tierAid',    emoji: '🩹', recovery: '6 weeks',    note: 'The answers most people think of first.' },
-  { name: 'Sutures',      title: 'Stitched up',     points: 25,  color: '#2f8f83', ink: '#ffffff', icon: 'tierSuture', emoji: '🧵', recovery: '3 weeks',    note: 'Familiar, but a step past the obvious.' },
-  { name: 'Open surgery', title: 'Open surgery',    points: 50,  color: '#c2414b', ink: '#ffffff', icon: 'tierOpen',   emoji: '🔪', recovery: '10 days',    note: 'Less common answers that take real recall.' },
-  { name: 'Keyhole',      title: 'Keyhole surgery', points: 75,  color: '#3d68d8', ink: '#ffffff', icon: 'tierKey',    emoji: '📷', recovery: '4 days',     note: 'Specialist knowledge.' },
-  { name: 'Microsurgery', title: 'Microsurgery',    points: 100, color: '#7650d8', ink: '#ffffff', icon: 'tierMicro',  emoji: '🔬', recovery: '2 days',     note: 'Unusual details few players reach.' },
-  { name: 'Robotic',      title: 'Robotic surgery', points: 150, color: '#d99a12', ink: '#2b1d00', icon: 'tierRobot',  emoji: '🤖', recovery: 'Home today', note: 'Only one or two answers per question earn the robot.' },
+  { name: 'First aid',    title: 'First aid',       points: 10,  color: '#ff7a2f', ink: '#2e1200', icon: 'tierAid',    emoji: '🩹', recovery: '6 weeks',    note: 'The answers most people think of first.' },
+  { name: 'Sutures',      title: 'Stitched up',     points: 25,  color: '#17b4f2', ink: '#03283a', icon: 'tierSuture', emoji: '🧵', recovery: '3 weeks',    note: 'Familiar, but a step past the obvious.' },
+  { name: 'Open surgery', title: 'Open surgery',    points: 50,  color: '#f0307f', ink: '#ffffff', icon: 'tierOpen',   emoji: '🔪', recovery: '10 days',    note: 'Less common answers that take real recall.' },
+  { name: 'Keyhole',      title: 'Keyhole surgery', points: 75,  color: '#4b5cff', ink: '#ffffff', icon: 'tierKey',    emoji: '📷', recovery: '4 days',     note: 'Specialist knowledge.' },
+  { name: 'Microsurgery', title: 'Microsurgery',    points: 100, color: '#9d3dff', ink: '#ffffff', icon: 'tierMicro',  emoji: '🔬', recovery: '2 days',     note: 'Unusual details few players reach.' },
+  { name: 'Robotic',      title: 'Robotic surgery', points: 150, color: '#ffc21f', ink: '#2b1d00', icon: 'tierRobot',  emoji: '🤖', recovery: 'Home today', note: 'Only one or two answers per question earn the robot.' },
 ]
 
 // Career ranks, by total career points.
@@ -747,47 +759,101 @@ function rankFor(points) {
 }
 
 function normalize(question, text) {
-  let value = text.normalize('NFKD').trim().toLowerCase().replace(/^the\s+/, '')
-  if (question.name === 'Human bones') value = value.replace(/ bones?$/, '')
+  let value = text.normalize('NFKD').trim().toLowerCase().replace(/^(the|a|an|my|your)\s+/, '')
+  if (question.name === 'Human bones') value = value.replace(/ ?bones?$/, '')
   // Keep letters and numerals, including B12, and ignore apostrophes in names.
-  return value.replace(/[\s.\-,'’\u0300-\u036f]+/g, '')
+  return value.replace(/[\s.\-,'’̀-ͯ]+/g, '')
 }
 
-function distance(a, b) {
-  if (Math.abs(a.length - b.length) > 2) return 3
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j)
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i]
-    for (let j = 1; j <= b.length; j++) {
-      row[j] = Math.min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
-    }
-    previous = row
-  }
-  return previous[b.length]
+// Looser spellings of one answer: without generic words, without a plural,
+// and spelled roughly as it sounds (ph = f, ae = e, doubled letters once).
+const GENERIC = /\b(disease|disorder|syndrome|condition|infection|illness|virus|human|body|of the|in the|the|a|an)\b/g
+function stemKey(key) {
+  return key.length > 4 && !/(ss|us|is|ous|ics)$/.test(key) ? key.replace(/(ies)$/, 'y').replace(/(xes|ches|shes|ses)$/, m => m.slice(0, -2)).replace(/s$/, '') : key
 }
-
-// Exact names first. Then forgive one typo (two in long words) when only one answer is that close.
-function matchAnswer(question, text) {
+function soundKey(key) {
+  return key.replace(/^(pn|ps|kn|gn)/, m => m[1]).replace(/ph/g, 'f').replace(/ae|oe/g, 'e').replace(/rh/g, 'r')
+    .replace(/ck|q/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k').replace(/z/g, 's').replace(/y/g, 'i')
+    .replace(/(.)\1+/g, '$1')
+}
+function spellings(question, text) {
   const key = normalize(question, text)
-  if (!key) return null
-  let row = question.answers.find(([, ...names]) => names.some(name => normalize(question, name) === key))
-  let corrected = false
-  if (!row && key.length >= 5 && /^[a-z]+$/.test(key)) {
-    let closest = key.length >= 9 ? 3 : 2, found = []
-    for (const answer of question.answers) {
-      for (const name of answer.slice(1)) {
-        const other = normalize(question, name)
-        if (other.length < 5) continue
-        const d = distance(key, other)
-        if (d < closest) { closest = d; found = [answer] }
-        else if (d === closest && !found.includes(answer)) found.push(answer)
+  const plain = normalize(question, text.toLowerCase().replace(/[’']s\b/g, '').replace(GENERIC, ' '))
+  const out = new Set([key, stemKey(key)])
+  if (plain) { out.add(plain); out.add(stemKey(plain)) }
+  for (const v of [...out]) out.add(soundKey(v))
+  return [key, ...[...out].filter(v => v && v !== key)]
+}
+
+// Damerau-Levenshtein distance: a swapped pair of letters counts as one typo.
+function distance(a, b, limit = 3) {
+  if (Math.abs(a.length - b.length) >= limit) return limit
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+    }
+  }
+  return d[a.length][b.length]
+}
+const typoAllowance = n => n >= 13 ? 3 : n >= 8 ? 2 : n >= 5 ? 1 : 0
+const digitsOf = key => key.replace(/\D/g, '')
+
+function answerIndex(question) {
+  if (question.index) return question.index
+  const exact = new Map(), loose = new Map()
+  for (const answer of question.answers) {
+    for (const name of answer.slice(1)) {
+      const [key, ...rest] = spellings(question, name)
+      exact.set(key, answer)
+      for (const v of [key, ...rest]) {
+        if (!loose.has(v)) loose.set(v, new Set())
+        loose.get(v).add(answer)
       }
     }
-    if (found.length === 1) { row = found[0]; corrected = true }
   }
+  return Object.defineProperty(question, 'index', { value: { exact, loose } }).index
+}
+
+// Exact names first, then looser spellings, then forgive a typo or two when
+// only one answer is that close. Close calls between answers are suggested.
+function lookupAnswer(question, text) {
+  const [key, ...rest] = spellings(question, text)
+  if (!key) return { row: null }
+  const { exact, loose } = answerIndex(question)
+  if (exact.has(key)) return { row: exact.get(key), corrected: false }
+  for (const v of [key, ...rest]) {
+    const rows = loose.get(v)
+    if (rows?.size === 1) return { row: [...rows][0], corrected: true }
+  }
+  let best = Infinity, found = []
+  for (const v of [key, ...rest]) {
+    const limit = typoAllowance(v.length)
+    if (!limit) continue
+    for (const [other, rows] of loose) {
+      if (other.length < 5 || digitsOf(other) !== digitsOf(v)) continue
+      const d = distance(v, other, limit + 1)
+      if (d > limit || d > best || (d > 1 && other[0] !== v[0])) continue
+      if (d < best) { best = d; found = [] }
+      for (const row of rows) if (!found.includes(row)) found.push(row)
+    }
+  }
+  if (found.length === 1) return { row: found[0], corrected: true }
+  return { row: null, near: found.slice(0, 3).map(row => row[1]) }
+}
+
+function matchAnswer(question, text) {
+  const { row, corrected } = lookupAnswer(question, text)
   if (!row) return null
   const [points, label] = row
   return { label, tier: tiers.find(tier => tier.points === points), corrected }
+}
+// When a typo sits between two answers, offer both rather than guess.
+function suggestions(question, text) {
+  return lookupAnswer(question, text).near || []
 }
 
 function tierSize(question, tier) {
@@ -808,182 +874,182 @@ const decks = [
     medicalCase('Anatomy', 'Body organs', 'capsule',
       'Name an organ in the human body.', 'Think of breathing, digestion, your senses or what covers your whole body.',
       'Heart, Lung/lungs, Brain, Stomach, Liver, Kidney/kidneys, Skin',
-      'Eye/eyes, Bladder/urinary bladder, Intestine/intestines/bowel/gut, Colon, Tongue, Ear/ears, Nose',
-      'Small intestine/small bowel, Large intestine/large bowel, Pancreas, Spleen, Gallbladder, Esophagus/oesophagus/food pipe, Uterus/womb',
-      'Appendix, Thyroid/thyroid gland, Ovary/ovaries, Testis/testes/testicle/testicles, Prostate, Rectum, Trachea/windpipe, Diaphragm',
-      'Pituitary gland/pituitary, Adrenal gland/adrenals/adrenal glands, Larynx/voice box, Salivary gland/salivary glands, Placenta',
+      'Eye/eyes, Bladder/urinary bladder, Intestine/intestines/bowel/gut, Colon, Tongue, Ear/ears, Nose, Bone/bones/skeleton, Muscle/muscles, Mouth, Blood vessels/blood vessel/arteries/veins',
+      'Small intestine/small bowel, Large intestine/large bowel, Pancreas, Spleen, Gallbladder, Esophagus/oesophagus/food pipe, Uterus/womb, Spinal cord, Breast/breasts/mammary gland, Throat/pharynx, Penis, Vagina, Gums, Teeth/tooth',
+      'Appendix, Thyroid/thyroid gland, Ovary/ovaries, Testis/testes/testicle/testicles, Prostate, Rectum, Trachea/windpipe, Diaphragm, Duodenum, Lymph node/lymph nodes, Tonsil/tonsils, Cervix, Ureter/ureters, Urethra, Bone marrow, Fallopian tube/fallopian tubes/oviduct, Anus, Gonads',
+      'Pituitary gland/pituitary, Adrenal gland/adrenals/adrenal glands, Larynx/voice box, Salivary gland/salivary glands, Placenta, Hypothalamus, Parathyroid gland/parathyroid/parathyroids, Adenoids, Cerebellum, Epididymis, Seminal vesicle/seminal vesicles, Mesentery, Brainstem/brain stem, Interstitium, Hippocampus',
       'Thymus/thymus gland, Pineal gland/pineal'),
     medicalCase('Anatomy', 'Human bones', 'wrist',
       'Name a bone in the human body.', 'Feel your chin, a rib or your kneecap. Everyday names count.',
-      'Rib/ribs, Femur/thighbone/thigh, Patella/kneecap, Mandible/jawbone/lower jaw/jaw, Clavicle/collarbone',
-      'Spine/backbone/vertebra/vertebrae, Tibia/shin/shinbone, Humerus/upper arm, Scapula/shoulder blade, Hip bone/hip/pelvic bone',
-      'Radius, Ulna, Fibula, Sternum/breastbone, Coccyx/tailbone, Frontal bone/forehead, Nasal bone',
-      'Sacrum, Calcaneus/heel, Maxilla/upper jaw, Temporal bone, Parietal bone, Occipital bone, Zygomatic bone/cheekbone, Phalanx/phalanges, Metacarpal, Metatarsal',
-      'Malleus/hammer, Incus/anvil, Stapes/stirrup, Hyoid, Scaphoid, Lunate, Capitate, Hamate, Trapezoid, Trapezium, Talus, Sphenoid, Ethmoid, Vomer, Lacrimal bone, Palatine bone',
+      'Rib/ribs, Femur/thighbone/thigh, Patella/kneecap/knee cap, Mandible/jawbone/lower jaw/jaw, Clavicle/collarbone/collar bone/collar, Skull/cranium',
+      'Spine/backbone/vertebra/vertebrae/spinal column/vertebral column, Tibia/shin/shinbone, Humerus/upper arm, Scapula/shoulder blade, Hip bone/hip/pelvic bone/coxal/innominate, Pelvis, Toe bone/toe/toes, Finger bone/finger/fingers, Wrist bone/carpal/carpals/wrist, Ankle bone/tarsal/tarsals/ankle',
+      'Radius, Ulna, Fibula, Sternum/breastbone, Coccyx/tailbone, Frontal bone/forehead, Nasal bone, Cervical vertebrae/neck vertebrae, Lumbar vertebrae, Thoracic vertebrae',
+      'Sacrum, Calcaneus/heel, Maxilla/upper jaw, Temporal bone, Parietal bone, Occipital bone, Zygomatic bone/cheekbone, Phalanx/phalanges/phalanges bones/phalange, Metacarpal, Metatarsal, Ilium, Ischium, Pubis/pubic, Ossicles/ear ossicles, Atlas, Axis',
+      'Malleus/hammer, Incus/anvil, Stapes/stirrup, Hyoid, Scaphoid, Lunate, Capitate, Hamate, Trapezoid, Trapezium, Talus, Sphenoid, Ethmoid, Vomer, Lacrimal bone, Palatine bone, Cuboid, Navicular, Cuneiform/cuneiforms, Sesamoid/sesamoids, Inferior nasal concha/nasal concha/turbinate',
       'Triquetrum/triquetral, Pisiform'),
     medicalCase('Anatomy', 'Face & head', 'skull',
       'Name a part of the head or face.', 'Start with the features you would draw on a face.',
-      'Eye/eyes, Ear/ears, Nose, Mouth, Hair, Lips/lip, Teeth/tooth, Brain, Chin',
-      'Forehead, Cheek/cheeks, Tongue, Jaw/mandible, Eyebrow/eyebrows, Eyelid/eyelids, Eyelash/eyelashes, Skull/cranium, Skin, Nostril/nostrils',
-      'Pupil, Iris, Eardrum, Temple/temples, Scalp, Gums/gum, Cheekbone, Beard, Mustache/moustache',
-      'Retina, Cornea, Optic nerve, Jaw joint/TMJ, Sinus/sinuses, Palate, Uvula, Ear canal, Earlobe, Lens',
-      'Cochlea, Sclera, Maxilla, Septum/nasal septum, Parotid gland/parotid, Cerebellum',
+      'Eye/eyes, Ear/ears, Nose, Mouth, Hair, Lips/lip, Teeth/tooth, Brain, Chin, Face',
+      'Forehead, Cheek/cheeks, Tongue, Jaw/mandible, Eyebrow/eyebrows, Eyelid/eyelids, Eyelash/eyelashes, Skull/cranium, Skin, Nostril/nostrils, Eyeball/eyeballs, Jawline, Molar/molars, Wisdom teeth/wisdom tooth, Hairline, Nose bridge/bridge of the nose',
+      'Pupil, Iris, Eardrum, Temple/temples, Scalp, Gums/gum, Cheekbone, Beard, Mustache/moustache, Freckles/freckle, Dimples/dimple, Sideburns, Taste buds/taste bud, Crown, Back of the head/occiput, Inner ear, Middle ear',
+      'Retina, Cornea, Optic nerve, Jaw joint/TMJ, Sinus/sinuses, Palate/roof of the mouth/roof of mouth, Uvula, Ear canal, Earlobe, Lens, Eye socket/orbit, Tear duct/tear ducts/lacrimal gland, Tonsil/tonsils, Incisor/incisors, Canine/canines, Nasal cavity, Cerebrum, Brainstem/brain stem, Outer ear/pinna/auricle, Vocal cords/vocal cord, Hypothalamus, Pituitary gland/pituitary, Frontal lobe',
+      'Cochlea, Sclera, Maxilla, Septum/nasal septum, Parotid gland/parotid, Cerebellum, Conjunctiva, Choroid, Vitreous humor/vitreous humour/vitreous, Eustachian tube, Semicircular canals, Facial nerve, Trigeminal nerve, Masseter, Temporalis, Fontanelle/fontanel/soft spot, Glabella, Columella',
       'Philtrum, Tragus')
   ],
   [
     medicalCase('Medicine', 'Infections', 'capsule',
       'Name an illness caused by an infection.', 'Think of winter colds, childhood illnesses or the last vaccine you heard about.',
       'Cold/common cold, Flu/influenza, COVID-19/covid/coronavirus, Chickenpox/varicella, Strep throat/strep',
-      'Measles, Mumps, Pneumonia, Bronchitis, Food poisoning, Ear infection, Stomach flu/gastroenteritis, Urinary tract infection/UTI, Pink eye/conjunctivitis, Herpes',
-      'Tuberculosis/TB, Malaria, HIV/AIDS/HIV infection, Hepatitis, Mono/mononucleosis/glandular fever, Shingles, Norovirus, Rabies, Ringworm',
-      'Whooping cough/pertussis, Tetanus, Cholera, Salmonellosis/salmonella, Lyme disease/lyme, Dengue/dengue fever, Polio, Rubella/German measles, Hand foot and mouth disease/HFMD',
-      'Typhoid fever/typhoid, Scarlet fever, Syphilis, Chlamydia, Gonorrhea/gonorrhoea, Diphtheria, Impetigo, Cellulitis, Thrush/candidiasis',
+      'Measles, Mumps, Pneumonia, Bronchitis, Food poisoning, Ear infection/otitis media/otitis, Stomach flu/gastroenteritis, Urinary tract infection/UTI, Pink eye/conjunctivitis, Herpes/herpes simplex/HSV/cold sores/cold sore, Sinus infection/sinusitis, Athlete’s foot/athletes foot, Head lice/lice, Warts/wart, Swine flu/H1N1',
+      'Tuberculosis/TB, Malaria, HIV/AIDS/HIV infection, Hepatitis/hepatitis A/hepatitis B/hepatitis C/hep A/hep B/hep C, Mono/mononucleosis/glandular fever/kissing disease, Shingles, Norovirus, Rabies, Ringworm, Tonsillitis, Meningitis, Sepsis/blood poisoning, Staph infection/staph/MRSA, E. coli/ecoli, Ebola, Smallpox, Plague/bubonic plague/black death, Scabies, RSV, HPV/human papillomavirus, Zika/zika virus, Mpox/monkeypox, Bird flu/avian flu/avian influenza',
+      'Whooping cough/pertussis, Tetanus, Cholera, Salmonellosis/salmonella, Lyme disease/lyme, Dengue/dengue fever, Polio, Rubella/German measles, Hand foot and mouth disease/HFMD, Leprosy/Hansen’s disease, Yellow fever, Rotavirus, SARS, Tapeworm, Botulism, Anthrax, Encephalitis, Kidney infection/pyelonephritis, Hookworm, Pinworm/threadworm, Bacterial vaginosis/BV',
+      'Typhoid fever/typhoid, Scarlet fever, Syphilis, Chlamydia, Gonorrhea/gonorrhoea, Diphtheria, Impetigo, Cellulitis, Thrush/candidiasis/oral thrush/yeast infection, MERS, Toxoplasmosis, Listeriosis/listeria, Legionnaires’ disease/legionnaires/legionella, Endocarditis, Osteomyelitis, Mastitis, Schistosomiasis, Leishmaniasis, Trichomoniasis/trich, West Nile virus/west nile, Hantavirus, Necrotizing fasciitis/flesh eating disease, Epiglottitis, Q fever, Leptospirosis, Typhus, Brucellosis',
       'Chikungunya, Giardiasis'),
     medicalCase('Medicine', 'Long-term illness', 'pituitary',
       'Name a long-term health condition.', 'Think of conditions people may live with for months or years.',
-      'Diabetes, Asthma, Cancer, Heart disease, Arthritis, High blood pressure/hypertension, Depression',
-      'Type 1 diabetes/T1D, Type 2 diabetes/T2D, Anxiety/anxiety disorder, Eczema, Obesity, Allergies/allergy, Migraine/migraines, Dementia, High cholesterol',
-      'Epilepsy, Osteoporosis, Parkinson’s disease/parkinsons, Alzheimer’s disease/alzheimers, Chronic kidney disease/kidney disease/CKD, Chronic pain, COPD, ADHD',
-      'Multiple sclerosis/MS, Lupus/SLE, Rheumatoid arthritis/RA, Osteoarthritis, Psoriasis, Crohn’s disease/crohns, Endometriosis, Celiac disease/coeliac disease, HIV, Irritable bowel syndrome/IBS',
-      'Cystic fibrosis/CF, Sickle cell disease/sickle cell anemia, Fibromyalgia, Hypothyroidism, Bipolar disorder, Ulcerative colitis, Chronic fatigue syndrome/ME/CFS',
+      'Diabetes/diabetes mellitus/sugar diabetes, Asthma, Cancer/tumor/tumour, Heart disease/coronary artery disease/CAD/cardiovascular disease, Arthritis, High blood pressure/hypertension, Depression/major depressive disorder/MDD/clinical depression',
+      'Type 1 diabetes/T1D, Type 2 diabetes/T2D, Anxiety/anxiety disorder, Eczema, Obesity, Allergies/allergy, Migraine/migraines, Dementia, High cholesterol, Acne, Autism/autism spectrum disorder/ASD, Breast cancer, Long COVID, Prediabetes/pre-diabetes, Hearing loss/deafness, Anemia/anaemia, Sleep apnea/sleep apnoea, Insomnia, Back pain',
+      'Epilepsy, Osteoporosis, Parkinson’s disease/parkinsons, Alzheimer’s disease/alzheimers, Chronic kidney disease/kidney disease/CKD, Chronic pain, COPD, ADHD, Leukemia/leukaemia, Schizophrenia, OCD/obsessive compulsive disorder, PTSD/post traumatic stress disorder, Eating disorder/anorexia/bulimia, Gout, Scoliosis, Down syndrome, Heart failure, Acid reflux/GERD/reflux, Cirrhosis, Hepatitis/hepatitis B/hepatitis C, Blindness, Tinnitus',
+      'Multiple sclerosis/MS, Lupus/SLE, Rheumatoid arthritis/RA, Osteoarthritis, Psoriasis, Crohn’s disease/crohns, Endometriosis, Celiac disease/coeliac disease, HIV, Irritable bowel syndrome/IBS, Lymphoma, Glaucoma, Atrial fibrillation/AFib/A-fib, Hemophilia/haemophilia, Muscular dystrophy, ALS/motor neurone disease/MND/Lou Gehrig’s disease, Cerebral palsy, PCOS/polycystic ovary syndrome, Vitiligo, Rosacea, Emphysema, Tourette syndrome/tourettes, Hyperthyroidism, Graves’ disease/graves, Hashimoto’s disease/hashimotos, Spina bifida, Huntington’s disease/huntingtons, Angina',
+      'Cystic fibrosis/CF, Sickle cell disease/sickle cell anemia, Fibromyalgia, Hypothyroidism, Bipolar disorder, Ulcerative colitis, Chronic fatigue syndrome/ME/CFS/myalgic encephalomyelitis, Thalassemia/thalassaemia, Macular degeneration, Addison’s disease/addisons, Cushing’s syndrome/cushings, Sjögren’s syndrome/sjogrens, Scleroderma, Narcolepsy, Restless legs syndrome/RLS, Peripheral neuropathy/neuropathy, Gastroparesis, Hemochromatosis/haemochromatosis, Marfan syndrome, Ehlers-Danlos syndrome/EDS, POTS, Interstitial cystitis, Sarcoidosis, Psoriatic arthritis',
       'Ankylosing spondylitis, Myasthenia gravis'),
     medicalCase('Medicine', 'Breathing', 'capsule',
       'Name an illness that can affect breathing.', 'Think of your nose, throat, lungs or heart.',
-      'Asthma, Cold/common cold, Flu/influenza, COVID-19/covid/coronavirus, Pneumonia',
-      'Bronchitis, Lung cancer, Allergies/allergy, Sinus infection/sinusitis, Sleep apnea/sleep apnoea, Heart attack, Heart disease',
-      'COPD/chronic obstructive pulmonary disease, Tuberculosis/TB, Croup, Whooping cough/pertussis, RSV, Hay fever/allergic rhinitis, Heart failure',
-      'Emphysema, Cystic fibrosis, Anaphylaxis, Pneumothorax/collapsed lung, Pulmonary embolism/PE, Bronchiolitis, Laryngitis',
-      'Pulmonary fibrosis, Pleurisy, Pulmonary edema/pulmonary oedema, Pulmonary hypertension, Sarcoidosis',
+      'Asthma/asthma attack, Cold/common cold, Flu/influenza, COVID-19/covid/coronavirus, Pneumonia',
+      'Bronchitis, Lung cancer, Allergies/allergy, Sinus infection/sinusitis, Sleep apnea/sleep apnoea, Heart attack/myocardial infarction/MI, Heart disease, Panic attack/anxiety/panic attacks, Chest infection/lung infection, Strep throat/strep',
+      'COPD/chronic obstructive pulmonary disease, Tuberculosis/TB, Croup, Whooping cough/pertussis, RSV, Hay fever/allergic rhinitis, Heart failure, Tonsillitis, Smoke inhalation, Anemia/anaemia, Obesity, Acid reflux/GERD',
+      'Emphysema, Cystic fibrosis, Anaphylaxis, Pneumothorax/collapsed lung, Pulmonary embolism/PE/pulmonary embolus/blood clot in the lung, Bronchiolitis, Laryngitis, Altitude sickness/mountain sickness, Carbon monoxide poisoning, Angina, Deviated septum, Hyperventilation, Diphtheria',
+      'Pulmonary fibrosis, Pleurisy, Pulmonary edema/pulmonary oedema, Pulmonary hypertension, Sarcoidosis, Epiglottitis, Asbestosis, Mesothelioma, Black lung/pneumoconiosis, ARDS/acute respiratory distress syndrome, ALS/motor neurone disease, Myasthenia gravis, Guillain-Barré syndrome/guillain barre, Nasal polyps, Legionnaires’ disease/legionnaires, Tracheitis, Vocal cord dysfunction, Muscular dystrophy, Atelectasis, Lung abscess, Pleural effusion',
       'Bronchiectasis, Silicosis')
   ],
   [
     medicalCase('Physiology', 'Body functions', 'brain',
       'Name something your body does automatically.', 'What happens even when you are asleep? A reflex counts too.',
-      'Breathing/breathe/respiration, Heartbeat/heart beats/heart beating/heart pumps blood/pumping blood, Blinking/blink, Digestion/digest/digesting food, Sweating/sweat',
-      'Sneezing/sneeze, Coughing/cough, Yawning/yawn, Shivering/shiver, Hiccups/hiccup, Circulation/blood circulation, Salivation/salivating/drooling',
-      'Swallowing/swallow, Blood clotting/clotting, Crying/tears, Healing/wound healing, Pupil dilation/pupils dilate, Goosebumps, Reflexes/reflex, Metabolism',
-      'Temperature regulation/thermoregulation, Urine production/making urine, Blood pressure regulation, Ovulation, Insulin release, Gag reflex/gagging, Pupil constriction/pupils constrict',
-      'Peristalsis, Vasodilation, Vasoconstriction, Knee jerk reflex/knee jerk, Homeostasis, Lacrimation',
+      'Breathing/breathe/respiration, Heartbeat/heart beats/heart beating/heart pumps blood/pumping blood/heart rate/pulse, Blinking/blink, Digestion/digest/digesting food/digesting, Sweating/sweat',
+      'Sneezing/sneeze, Coughing/cough, Yawning/yawn, Shivering/shiver, Hiccups/hiccup, Circulation/blood circulation, Salivation/salivating/drooling, Growing/growth, Hair growth/growing hair, Sleeping/sleep, Burping/burp, Peeing/urinating/urination, Pooping/defecation/bowel movement, Farting/flatulence/passing gas, Snoring',
+      'Swallowing/swallow, Blood clotting/clotting, Crying/tears, Healing/wound healing, Pupil dilation/pupils dilate, Goosebumps, Reflexes/reflex, Metabolism, Nail growth, Blushing/blush, Twitching/twitch, Fever, Dreaming/dreams, Immune response/fighting infection, Vomiting/throwing up, Balance/balancing, Shedding skin, Menstruation/period, Puberty, Aging/ageing, Sighing/sigh',
+      'Temperature regulation/thermoregulation, Urine production/making urine, Blood pressure regulation, Ovulation, Insulin release, Gag reflex/gagging, Pupil constriction/pupils constrict, Fight or flight/fight or flight response, Cell division/mitosis, Hormone release/hormone secretion, Absorption/absorbing nutrients, Filtering blood/blood filtration, Startle reflex, Muscle spasm/spasm, Stretch reflex, Bile production',
+      'Peristalsis, Vasodilation, Vasoconstriction, Knee jerk reflex/knee jerk, Homeostasis, Lacrimation, Hematopoiesis/haematopoiesis/making blood cells, Detoxification/detox, Lactation, Circadian rhythm/body clock, Blood sugar regulation/glucose regulation, Gluconeogenesis, Osmoregulation, Apoptosis, Phagocytosis, Sucking reflex, Moro reflex, Plantar reflex, Bone remodeling/bone remodelling, Autophagy',
       'Baroreflex, Accommodation/eye accommodation'),
     medicalCase('Physiology', 'Body fluids', 'wrist',
       'Name a fluid the human body produces.', 'Think of a hot run, a runny nose or chopping an onion.',
-      'Blood, Sweat/perspiration, Tears/tear, Saliva/spit/drool, Urine/pee',
-      'Mucus/snot, Milk/breast milk, Stomach acid/gastric acid/gastric juice, Semen, Pus, Plasma/blood plasma',
-      'Bile, Lymph, Phlegm/sputum, Earwax/cerumen, Oil/sebum, Amniotic fluid',
-      'Cerebrospinal fluid/CSF/spinal fluid, Synovial fluid/joint fluid, Pancreatic juice/pancreatic fluid, Vaginal fluid/vaginal discharge, Interstitial fluid',
-      'Aqueous humor/aqueous humour, Pleural fluid, Pericardial fluid, Peritoneal fluid',
+      'Blood, Sweat/perspiration, Tears/tear/lacrimal fluid, Saliva/spit/drool, Urine/pee/piss',
+      'Mucus/snot/bronchial mucus, Milk/breast milk, Stomach acid/gastric acid/gastric juice, Semen/ejaculate/sperm/seminal fluid, Pus, Plasma/blood plasma, Vomit/puke/sick, Period blood/menstrual blood/menstruation',
+      'Bile, Lymph, Phlegm/sputum, Earwax/cerumen, Oil/sebum, Amniotic fluid, Blister fluid',
+      'Cerebrospinal fluid/CSF/spinal fluid, Synovial fluid/joint fluid, Pancreatic juice/pancreatic fluid, Vaginal fluid/vaginal discharge, Interstitial fluid, Serum/blood serum, Colostrum, Eye discharge/rheum/eye crust, Intestinal juice, Digestive juices/digestive juice, Chyme, Vitreous humor/vitreous humour/vitreous',
+      'Aqueous humor/aqueous humour, Pleural fluid, Pericardial fluid, Peritoneal fluid, Chyle, Prostatic fluid, Cervical mucus, Smegma, Cowper’s fluid/pre-ejaculate, Ascites',
       'Endolymph, Perilymph'),
     medicalCase('Physiology', 'Hormones', 'pituitary',
       'Name a hormone made by the human body.', 'Think of sleep, stress, blood sugar, growth or puberty.',
       'Insulin, Adrenaline/epinephrine, Testosterone, Estrogen/oestrogen, Melatonin',
-      'Cortisol, Growth hormone/GH/HGH/somatotropin/human growth hormone, Oxytocin, Progesterone, Dopamine, Endorphins/endorphin',
-      'Glucagon, Thyroxine/T4, Prolactin/PRL, Norepinephrine/noradrenaline, Thyroid hormone, Estradiol/oestradiol',
-      'Antidiuretic hormone/ADH/vasopressin/AVP, Thyroid stimulating hormone/TSH/thyrotropin, Follicle stimulating hormone/FSH, Luteinizing hormone/LH/luteinising hormone, Leptin, Ghrelin',
-      'Aldosterone, Erythropoietin/EPO, Parathyroid hormone/PTH, Calcitonin, Adrenocorticotropic hormone/ACTH/corticotropin/adrenocorticotrophic hormone, Triiodothyronine/T3',
+      'Cortisol/stress hormone/hydrocortisone, Growth hormone/GH/HGH/somatotropin/human growth hormone, Oxytocin, Progesterone, Dopamine, Endorphins/endorphin/beta endorphin, Serotonin, Androgen/androgens',
+      'Glucagon, Thyroxine/T4/tetraiodothyronine, Prolactin/PRL, Norepinephrine/noradrenaline, Thyroid hormone, Estradiol/oestradiol',
+      'Antidiuretic hormone/ADH/vasopressin/AVP, Thyroid stimulating hormone/TSH/thyrotropin, Follicle stimulating hormone/FSH, Luteinizing hormone/LH/luteinising hormone, Leptin, Ghrelin, Human chorionic gonadotropin/hCG, Incretin/GLP-1/glucagon like peptide 1, DHEA',
+      'Aldosterone, Erythropoietin/EPO, Parathyroid hormone/PTH, Calcitonin, Adrenocorticotropic hormone/ACTH/corticotropin/adrenocorticotrophic hormone, Triiodothyronine/T3, Renin, Angiotensin, Atrial natriuretic peptide/ANP, Secretin, Gastrin, Insulin-like growth factor/IGF-1/IGF1, Thyrotropin-releasing hormone/TRH, Gonadotropin-releasing hormone/GnRH, Corticotropin-releasing hormone/CRH, Growth hormone-releasing hormone/GHRH, Relaxin, Inhibin, Calcitriol, Adiponectin, Thymosin, Prostaglandins/prostaglandin, Anti-Müllerian hormone/AMH, Motilin, Kisspeptin, Orexin, Amylin, Resistin, Hepcidin, Activin, Dihydrotestosterone/DHT, Androstenedione, Pregnenolone, Corticosterone',
       'Somatostatin, Cholecystokinin/CCK')
   ],
   [
     medicalCase('Biochemistry', 'Body compounds', 'molecule',
       'Name a chemical compound found in your body.', 'Start with what you drink, a sugar in blood or a gas you breathe out.',
-      'Water/H2O, Carbon dioxide/CO2, Glucose/blood sugar, Sodium chloride/table salt/salt/NaCl, Sugar',
-      'Protein/proteins, Fat/fats, Cholesterol, DNA, Insulin, Hemoglobin/haemoglobin, Lactic acid/lactate, Calcium phosphate',
-      'Urea, RNA, ATP/adenosine triphosphate, Ammonia/NH3, Hydrochloric acid/HCl/stomach acid, Glycogen, Adrenaline/epinephrine, Collagen, Keratin',
-      'Creatine, Creatinine, Dopamine, Serotonin, Cortisol, Melatonin, Uric acid, Nitric oxide/NO, Vitamin C/ascorbic acid, Albumin, Triglyceride/triglycerides',
+      'Water/H2O/dihydrogen monoxide, Carbon dioxide/CO2, Glucose/blood sugar, Sodium chloride/table salt/salt/NaCl, Sugar',
+      'Protein/proteins/peptide, Fat/fats/lipid/lipids, Cholesterol, DNA, Insulin, Hemoglobin/haemoglobin, Lactic acid/lactate, Calcium phosphate, Oxygen/O2, Amino acids/amino acid, Enzymes/enzyme, Antibodies/antibody, Hormones/hormone, Vitamin D',
+      'Urea, RNA, ATP/adenosine triphosphate, Ammonia/NH3, Hydrochloric acid/HCl/stomach acid, Glycogen, Adrenaline/epinephrine, Collagen, Keratin, Melanin, Testosterone, Estrogen/oestrogen, Lactose, Endorphins/endorphin, Bile/bile acids/bile salts, Ketones/ketone bodies, Amylase, Histamine, Calcium carbonate, Bicarbonate/sodium bicarbonate/baking soda, Methane',
+      'Creatine, Creatinine, Dopamine, Serotonin, Cortisol, Melatonin, Uric acid, Nitric oxide/NO, Vitamin C/ascorbic acid, Albumin, Triglyceride/triglycerides, Glutamate/glutamic acid, GABA, Heparin, Fibrin, Fibrinogen, Elastin, Pepsin, Lipase, Trypsin, Thyroxine/T4, Glycerol, Phospholipids/phospholipid, NAD/NADH, Coenzyme Q10/CoQ10/ubiquinone, Carnitine, Citric acid/citrate, Ferritin, Hydrogen peroxide, Carbon monoxide, Hydrogen sulfide/hydrogen sulphide, Acetone, Norepinephrine/noradrenaline, Potassium chloride, Hyaluronic acid, Chondroitin, Heme/haem, Cortisone, Glucagon, Insulin-like growth factor, Prostaglandin, Lecithin, Squalene',
       'Acetylcholine, Bilirubin, Pyruvate, Glutathione, Oxytocin, Myoglobin, Fructose, Glycine, Alanine',
       'Hydroxyapatite, Phosphocreatine/creatine phosphate'),
     medicalCase('Nutrition', 'Vitamins & minerals', 'citrus',
       'Name a vitamin or an essential mineral.', 'Think of milk, sunshine or the letters on a multivitamin bottle.',
-      'Vitamin C/C/ascorbic acid/ascorbate, Vitamin D/D/D2/D3/vitamin D2/vitamin D3/calciferol, Calcium/Ca, Iron/Fe, Vitamin A/A/retinol',
-      'Vitamin B12/B12/cobalamin, Vitamin E/E/tocopherol, Vitamin K/K, Potassium, Sodium/Na, Magnesium/Mg, Zinc/Zn',
-      'Vitamin B6/B6/pyridoxine, Vitamin B9/B9/folate/folic acid, Iodine, Phosphorus, Copper, Chloride',
-      'Vitamin B1/B1/thiamine/thiamin, Vitamin B2/B2/riboflavin, Vitamin B3/B3/niacin, Vitamin B7/B7/biotin',
+      'Vitamin C/C/ascorbic acid/ascorbate, Vitamin D/D/D2/D3/vitamin D2/vitamin D3/calciferol, Calcium/Ca, Iron/Fe, Vitamin A/A/retinol/retinal/beta carotene/beta-carotene',
+      'Vitamin B12/B12/cobalamin/cyanocobalamin/methylcobalamin, Vitamin E/E/tocopherol, Vitamin K/K/vitamin K1/K1/vitamin K2/K2/phylloquinone/menaquinone, Potassium/K+, Sodium/Na/salt/sodium chloride, Magnesium/Mg, Zinc/Zn, Vitamin B/B vitamins/vitamin B complex/B complex',
+      'Vitamin B6/B6/pyridoxine, Vitamin B9/B9/folate/folic acid, Iodine, Phosphorus, Copper, Chloride, Fluoride/fluorine',
+      'Vitamin B1/B1/thiamine/thiamin, Vitamin B2/B2/riboflavin, Vitamin B3/B3/niacin/niacinamide/nicotinic acid, Vitamin B7/B7/biotin, Chromium, Choline, Sulfur/sulphur, Cobalt',
       'Vitamin B5/B5/pantothenic acid, Manganese, Selenium',
       'Molybdenum'),
     medicalCase('Biochemistry', 'Everyday sugars', 'citrus',
       'Name a sugar or a food that contains sugar.', 'Think of fruit, dairy, sweets or the ingredients on a cereal box.',
-      'Apple/apples, Banana/bananas, Chocolate, Candy/sweets, Cake, Orange/oranges, Sugar/table sugar, Ice cream, Soda/cola, Honey, Fruit',
-      'Grapes/grape, Cookies/cookie/biscuit, Strawberry/strawberries, Milk, Juice/fruit juice, Yogurt/yoghurt, Cereal, Bread, Jam, Watermelon, Mango, Pineapple, Peach, Pear',
-      'Glucose, Fructose, Sucrose, Carrot/carrots, Tomato/tomatoes, Onion/onions, Rice, Ketchup, Syrup/maple syrup, Dates/date, Blueberries/blueberry, Raisins',
-      'Lactose, Dextrose, Brown sugar, Molasses, Beet/beetroot, Sugar cane, Coconut, Cherries, Kiwi, Melon, Raspberries',
-      'Maltose, Galactose, Ribose, Mannose',
+      'Apple/apples, Banana/bananas, Chocolate, Candy/sweets/lollies, Cake, Orange/oranges, Sugar/table sugar/white sugar/granulated sugar, Ice cream, Soda/cola/pop/soft drink/coke/fizzy drink, Honey, Fruit, Donut/doughnut/donuts, Lemonade, Candy bar/chocolate bar, Cupcake/cupcakes, Pie, Brownie/brownies, Pancakes/pancake',
+      'Grapes/grape, Cookies/cookie/biscuit, Strawberry/strawberries, Milk, Juice/fruit juice, Yogurt/yoghurt, Cereal, Bread, Jam, Watermelon, Mango, Pineapple, Peach, Pear, Muffin/muffins, Waffles/waffle, Marshmallow/marshmallows, Gummy bears/gummies, Lollipop/lollipops, Cotton candy/candyfloss, Caramel, Pudding, Milkshake, Hot chocolate, Energy drink, Chocolate milk, Smoothie, Lemon, Lime, Plum, Cranberries/cranberry, Blackberries/blackberry, Tangerine/mandarin/clementine, Cantaloupe, Grapefruit, Apricot, Papaya, Sweet tea, Iced tea, Sports drink, Fruit snacks, Frosting/icing',
+      'Glucose, Fructose, Sucrose, Carrot/carrots, Tomato/tomatoes, Onion/onions, Rice, Ketchup, Syrup/maple syrup, Dates/date, Blueberries/blueberry, Raisins, Sweet potato, Corn, Potato/potatoes, Fudge, Toffee, Custard, Croissant, Pastry, Granola bar/granola, Peanut butter, Barbecue sauce/BBQ sauce, Powdered sugar/icing sugar, Candy cane, Jelly beans, Licorice/liquorice, Popsicle/ice pop, Frozen yogurt/frozen yoghurt, Sorbet, Dried fruit, Pomegranate, Nectarine, Guava, Lychee/litchi, Passion fruit, Dragon fruit, Fig/figs, Prunes/prune, Plantain, Honeydew, Peas, Teriyaki sauce, Salad dressing, Jelly, Marmalade',
+      'Lactose, Dextrose, Brown sugar, Molasses, Beet/beetroot, Sugar cane, Coconut, Cherries, Kiwi, Melon, Raspberries, Agave/agave nectar/agave syrup, Corn syrup/high fructose corn syrup/HFCS, Sherbet, Persimmon, Bagel, Pasta, Butternut squash, Pumpkin, Bell pepper/bell peppers, Turbinado/raw sugar, Demerara, Coconut sugar, Golden syrup, Treacle, Caster sugar, Rock candy, Kombucha, Baklava, Halva, Mochi, Condensed milk',
+      'Maltose, Galactose, Ribose, Mannose, Xylitol, Sorbitol, Erythritol, Lactulose, Tagatose, Isomaltose, Muscovado, Jaggery, Panela, Invert sugar, Cellobiose, Allulose, Mannitol, Stachyose',
       'Trehalose, Raffinose')
   ],
   [
     medicalCase('Healthcare', 'Clinical tools', 'wrist',
       'Name a tool or device used in healthcare.', 'Think of an eye exam, a dental visit or a checkup.',
-      'Stethoscope, Thermometer, Syringe, Needle, Bandage/band aid/plaster, Gloves/glove, Mask/face mask, Scissors',
-      'Scalpel, Wheelchair, X-ray machine/x ray, MRI scanner/MRI, Blood pressure cuff/blood pressure monitor, Ultrasound machine/ultrasound, CT scanner/CT scan/CT, IV/IV drip, Crutches, Tweezers',
-      'Defibrillator/AED, Ventilator, Pulse oximeter/oximeter, ECG machine/ECG/EKG, Microscope, Inhaler, Catheter, Forceps, Pacemaker, Glucose meter/glucometer, Oxygen tank, Monitor',
-      'Otoscope, Reflex hammer, Endoscope, Nebulizer/nebuliser, Dialysis machine, Dental mirror, Tourniquet, Retractor, Suture needle, Infusion pump',
-      'Ophthalmoscope, Laryngoscope, Sphygmomanometer, Spirometer, Bronchoscope, Tuning fork',
+      'Stethoscope, Thermometer, Syringe/shot, Needle, Bandage/band aid/plaster/bandaid/band-aid, Gloves/glove, Mask/face mask, Scissors',
+      'Scalpel, Wheelchair, X-ray machine/x ray, MRI scanner/MRI, Blood pressure cuff/blood pressure monitor, Ultrasound machine/ultrasound, CT scanner/CT scan/CT, IV/IV drip, Crutches, Tweezers, Tongue depressor, Cotton swab/Q-tip, Gauze, Cast, Splint, Sling, Stretcher/gurney, Hospital bed, Walker/zimmer frame, Cane/walking stick, Ice pack, Scale/weighing scale, Cotton balls/cotton ball, Hand sanitizer/hand sanitiser, Gown/surgical gown, Scrubs, Alcohol wipe/alcohol wipes/alcohol swab, Brace, Eye chart, Oxygen mask',
+      'Defibrillator/AED/defib, Ventilator, Pulse oximeter/oximeter, ECG machine/ECG/EKG, Microscope, Inhaler, Catheter, Forceps, Pacemaker, Glucose meter/glucometer, Oxygen tank, Monitor, Hearing aid, Glasses, Heating pad, Dressing/wound dressing, Clamp, Incubator, Dental drill, Stapler/surgical stapler, Stitches/sutures, Bedpan, Insulin pen, Insulin pump, EpiPen/auto-injector/autoinjector, PET scanner/PET scan, Contact lenses, Breast pump, Stent',
+      'Otoscope, Reflex hammer, Endoscope, Nebulizer/nebuliser, Dialysis machine, Dental mirror, Tourniquet, Retractor, Suture needle, Infusion pump, Needle holder, Bone saw, Bone drill, Speculum, Suction/suction machine, Cannula, Nasal cannula, Lancet, Crash cart, Endotracheal tube/breathing tube, Feeding tube/NG tube, Dental probe/explorer, Drain, Surgical robot/da vinci, Laser, Gamma camera, Hyperbaric chamber, Holter monitor, Iron lung',
+      'Ophthalmoscope, Laryngoscope, Sphygmomanometer, Spirometer, Bronchoscope, Tuning fork, Electrocautery/cautery/bovie, Colposcope, Arthroscope, Colonoscope, Cystoscope, Laparoscope, Gastroscope, Proctoscope, Hemostat/haemostat, Trocar, Curette, Rongeur, Goniometer, Bag valve mask/ambu bag, Chest tube, Peak flow meter, Doppler, Capnograph, Lithotripter, Retinoscope, Audiometer, Plethysmograph, Osteotome, Dermatome',
       'Tonometer, Dermatoscope/dermoscope'),
     medicalCase('Healthcare', 'Health professions', 'brain',
       'Name a job in healthcare.', 'Who helps at a pharmacy, in an ambulance or in a hospital?',
-      'Doctor/physician, Nurse/RN/registered nurse, Surgeon, Dentist, Pharmacist, Paramedic/EMT, Therapist',
+      'Doctor/physician/doc/MD, Nurse/RN/registered nurse, Surgeon/general surgeon, Dentist, Pharmacist, Paramedic/EMT, Therapist',
       'Pediatrician/paediatrician, Family doctor/GP/general practitioner, Psychiatrist, Psychologist, Physical therapist/physiotherapist/PT, Midwife, Radiologist, Medical assistant, Caregiver/carer, Receptionist',
-      'Cardiologist, Neurologist, Dermatologist, Optometrist, Orthodontist, Dietitian/dietician, Anesthesiologist/anaesthetist/anesthetist, Oncologist, Physician assistant/PA, Nurse practitioner/NP, Veterinarian/vet',
-      'Pathologist, Ophthalmologist, Occupational therapist/OT, Speech therapist, Respiratory therapist, Obstetrician, Gynecologist/gynaecologist, Radiographer, Dental hygienist, Neurosurgeon',
-      'Phlebotomist, Endocrinologist, Audiologist, Podiatrist, Nephrologist, Surgical technologist, Perfusionist',
+      'Cardiologist, Neurologist, Dermatologist, Optometrist, Orthodontist, Dietitian/dietician, Anesthesiologist/anaesthetist/anesthetist, Oncologist, Physician assistant/PA, Nurse practitioner/NP, Veterinarian/vet, Nursing assistant/CNA/healthcare assistant/health care assistant, Medical student, Intern, Resident, Ambulance driver, Optician, Counselor/counsellor, Social worker, Chiropractor, Nutritionist, Massage therapist, Emergency physician/ER doctor, Plastic surgeon, Orthopedic surgeon/orthopaedic surgeon/orthopedist, Heart surgeon/cardiac surgeon, Pharmacy technician',
+      'Pathologist, Ophthalmologist, Occupational therapist/OT, Speech therapist, Respiratory therapist, Obstetrician, Gynecologist/gynaecologist, Radiographer, Dental hygienist, Neurosurgeon, Lab technician/lab tech/medical laboratory scientist, Sonographer/ultrasound technician, Radiation therapist, Dental assistant, Doula, Acupuncturist, Chaplain, Medical scribe, Coroner/medical examiner, Epidemiologist, Allergist/immunologist, Gastroenterologist, Urologist, Pulmonologist, Trauma surgeon, Vascular surgeon, Oral surgeon, ENT/otolaryngologist/ENT doctor, Nurse anesthetist/CRNA, Health visitor, Hospital administrator, Psychotherapist, Pediatric nurse, School nurse',
+      'Phlebotomist, Endocrinologist, Audiologist, Podiatrist, Nephrologist, Surgical technologist, Perfusionist, Geneticist, Genetic counselor/genetic counsellor, Rheumatologist, Hematologist/haematologist, Hepatologist, Neonatologist, Geriatrician, Intensivist, Hospitalist, Periodontist, Endodontist, Prosthodontist, Prosthetist, Orthotist, Embryologist, Cytotechnologist, Medical physicist, Physiatrist, Toxicologist, Infectious disease specialist, Anesthesiologist assistant, Histotechnologist, Cardiothoracic surgeon, Colorectal surgeon, Electrophysiologist, Child life specialist',
       'Orthoptist, Dosimetrist'),
     medicalCase('Medicine', 'Medicines', 'capsule',
       'Name a medicine. Brand names count.', 'Think of a headache, an allergy or a medicine in a first-aid kit.',
-      'Acetaminophen/paracetamol/Tylenol/Panadol, Ibuprofen/Advil/Motrin/Nurofen, Aspirin, Penicillin, Insulin, Cough syrup',
-      'Amoxicillin, Diphenhydramine/Benadryl, Loratadine/Claritin, Cetirizine/Zyrtec, Epinephrine/adrenaline/EpiPen, Naproxen/Aleve, Metformin, Albuterol/salbutamol/Ventolin',
-      'Atorvastatin/Lipitor, Omeprazole/Prilosec, Melatonin, Morphine, Hydrocortisone, Prednisone, Sertraline/Zoloft, Fluoxetine/Prozac, Semaglutide/Ozempic/Wegovy, Calcium carbonate/Tums',
-      'Simvastatin/Zocor, Rosuvastatin/Crestor, Levothyroxine/Synthroid, Lisinopril, Warfarin, Heparin, Fexofenadine/Allegra, Amlodipine, Doxycycline, Azithromycin, Naloxone/Narcan',
-      'Pravastatin/Pravachol, Lovastatin/Mevacor, Fluvastatin/Lescol, Metoprolol, Furosemide/Lasix, Lidocaine/lignocaine, Ondansetron/Zofran, Atropine',
+      'Acetaminophen/paracetamol/Tylenol/Panadol, Ibuprofen/Advil/Motrin/Nurofen, Aspirin/acetylsalicylic acid/ASA/Bayer, Penicillin, Insulin/humalog/novolog, Cough syrup/cough medicine/Robitussin/dextromethorphan',
+      'Amoxicillin, Diphenhydramine/Benadryl, Loratadine/Claritin, Cetirizine/Zyrtec, Epinephrine/adrenaline/EpiPen, Naproxen/Aleve, Metformin, Albuterol/salbutamol/Ventolin, Antibiotics/antibiotic, Painkillers/painkiller, Vaccine/vaccines, Cough drops/throat lozenges/lozenges, Antacid/antacids, Antihistamine/antihistamines, Neosporin, Vicks/vapor rub/Vicks VapoRub, Tamiflu/oseltamivir',
+      'Atorvastatin/Lipitor, Omeprazole/Prilosec, Melatonin, Morphine, Hydrocortisone, Prednisone, Sertraline/Zoloft, Fluoxetine/Prozac, Semaglutide/Ozempic/Wegovy, Calcium carbonate/Tums, Laxative/laxatives, Excedrin, Pepto-Bismol/bismuth subsalicylate/pepto, Imodium/loperamide, Mucinex/guaifenesin, Sudafed/pseudoephedrine, DayQuil/NyQuil, Xanax/alprazolam, Valium/diazepam, Ritalin/methylphenidate, Adderall, Viagra/sildenafil, Codeine, Oxycodone/OxyContin, Fentanyl, Birth control pill/the pill/contraceptive pill, Cortisone, Steroids/steroid, Botox/botulinum toxin, Chemotherapy/chemo, Midol',
+      'Simvastatin/Zocor, Rosuvastatin/Crestor, Levothyroxine/Synthroid, Lisinopril, Warfarin, Heparin, Fexofenadine/Allegra, Amlodipine, Doxycycline, Azithromycin, Naloxone/Narcan, Dramamine/dimenhydrinate, Tramadol, Ketamine, Propofol, Cephalexin/Keflex, Ciprofloxacin/Cipro, Gabapentin/Neurontin, Escitalopram/Lexapro, Citalopram/Celexa, Bupropion/Wellbutrin, Trazodone, Lorazepam/Ativan, Clonazepam/Klonopin, Lithium, Montelukast/Singulair, Fluticasone/Flonase, Losartan/Cozaar, Apixaban/Eliquis, Rivaroxaban/Xarelto, Nitroglycerin, Pantoprazole/Protonix, Esomeprazole/Nexium, Famotidine/Pepcid, Ranitidine/Zantac, Acyclovir/aciclovir/Zovirax, Ivermectin, Tirzepatide/Mounjaro/Zepbound, Accutane/isotretinoin, Vicodin/hydrocodone, Percocet, Methadone, Diclofenac/Voltaren, Benzoyl peroxide, Minoxidil/Rogaine, Paxlovid, Methylprednisolone/Medrol, Insulin glargine/Lantus, Clotrimazole/Lotrimin, Hydroxyzine',
+      'Pravastatin/Pravachol, Lovastatin/Mevacor, Fluvastatin/Lescol, Metoprolol, Furosemide/Lasix, Lidocaine/lignocaine, Ondansetron/Zofran, Atropine, Clindamycin, Erythromycin, Vancomycin, Quetiapine/Seroquel, Risperidone/Risperdal, Aripiprazole/Abilify, Budesonide, Hydrochlorothiazide/HCTZ, Clopidogrel/Plavix, Digoxin, Valacyclovir/valaciclovir/Valtrex, Hydroxychloroquine/Plaquenil, Methotrexate, Tamoxifen, Glipizide, Sitagliptin/Januvia, Empagliflozin/Jardiance, Liraglutide/Victoza/Saxenda, Buprenorphine/Suboxone, Celecoxib/Celebrex, Meloxicam, Ketorolac/Toradol, Finasteride/Propecia, Levocetirizine/Xyzal, Dexamethasone, Advair, Symbicort, Spironolactone, Carvedilol, Propranolol, Atenolol, Diltiazem, Verapamil, Allopurinol, Colchicine, Amitriptyline, Duloxetine/Cymbalta, Venlafaxine/Effexor, Mirtazapine, Lamotrigine/Lamictal, Levetiracetam/Keppra, Topiramate/Topamax, Sumatriptan/Imitrex, Metronidazole/Flagyl, Nitrofurantoin/Macrobid, Fluconazole/Diflucan, Terbinafine/Lamisil, Tacrolimus, Cyclosporine/ciclosporin, Adalimumab/Humira, Rituximab, Pembrolizumab/Keytruda, Enoxaparin/Lovenox, Dabigatran/Pradaxa, Hydralazine, Clonidine',
       'Pitavastatin/Livalo, Ezetimibe/Zetia')
   ],
   [
     medicalCase('Symptoms', 'Feeling unwell', 'skull',
       'Name a symptom someone might feel when ill.', 'Think of what you might tell a doctor about a bad cold or an upset stomach.',
-      'Headache, Fever/high temperature, Cough/coughing, Pain, Sore throat, Nausea/feeling sick, Vomiting/throwing up, Fatigue/tiredness/tired',
-      'Dizziness/dizzy, Chills, Runny nose, Stomachache/stomach pain/abdominal pain/tummy ache, Diarrhea/diarrhoea, Weakness, Sneezing, Body aches/aches, Sweating, Congestion/stuffy nose',
-      'Chest pain, Shortness of breath/breathlessness, Rash, Itching, Earache, Back pain, Muscle pain, Joint pain, Constipation, Bloating, Loss of appetite, Toothache',
-      'Blurred vision, Numbness, Tingling, Palpitations, Fainting, Confusion, Loss of taste, Loss of smell, Insomnia, Heartburn, Drowsiness',
-      'Vertigo, Tinnitus, Photophobia/light sensitivity, Wheezing, Tremor, Dysphagia/difficulty swallowing',
+      'Headache, Fever/high temperature, Cough/coughing, Pain, Sore throat, Nausea/feeling sick, Vomiting/throwing up/puking/being sick, Fatigue/tiredness/tired/exhaustion/exhausted',
+      'Dizziness/dizzy, Chills/feeling cold, Runny nose, Stomachache/stomach pain/abdominal pain/tummy ache, Diarrhea/diarrhoea, Weakness/asthenia, Sneezing, Body aches/aches/achiness, Sweating/sweats, Congestion/stuffy nose, Shivering, Cramps/cramping, Thirst, Phlegm/mucus, Itchy eyes/watery eyes, Neck pain, Sinus pressure/sinus pain, Swollen glands/swollen lymph nodes, Night sweats/cold sweat, Swelling/edema/oedema',
+      'Chest pain, Shortness of breath/breathlessness/dyspnea/dyspnoea/difficulty breathing, Rash, Itching/pruritus/itchy/itchiness, Earache, Back pain, Muscle pain/myalgia/sore muscles, Joint pain/arthralgia, Constipation, Bloating, Loss of appetite, Toothache, Bleeding, Dehydration, Dry mouth, Weight loss, Anxiety, Stiffness/stiff neck, Red eyes, Nosebleed, Indigestion, Gas/flatulence, Burping, Blisters, Hot flashes/hot flushes, Hiccups, Leg pain, Hoarseness/hoarse voice, Lightheadedness/lightheaded/presyncope',
+      'Blurred vision, Numbness, Tingling/paresthesia/paraesthesia/pins and needles, Palpitations, Fainting/syncope/passing out/blacking out, Confusion, Loss of taste/ageusia, Loss of smell/anosmia, Insomnia, Heartburn, Drowsiness, Hives, Bruising/bruises, Jaundice/yellow skin, Weight gain, Hair loss, Mood swings, Irritability, Brain fog, Memory loss, Hallucinations, Seizure/seizures, Post-nasal drip/postnasal drip, Loss of balance, Pale skin/pallor, Rapid heartbeat/tachycardia, Lethargy, Restlessness, Clammy skin, Frequent urination/polyuria, Coughing up blood/hemoptysis/haemoptysis, Blood in urine/hematuria/haematuria, Blood in stool/melena/bloody stool, Slurred speech/dysarthria, Muscle weakness, Stiff joints, Excessive thirst/polydipsia, Night blindness, Cold hands/cold feet, Vomiting blood/hematemesis/haematemesis',
+      'Vertigo, Tinnitus/ringing in the ears/ringing ears, Photophobia/light sensitivity, Wheezing, Tremor, Dysphagia/difficulty swallowing, Malaise, Delirium, Slow heartbeat/bradycardia, Painful urination/dysuria, Incontinence, Paralysis, Hyperhidrosis, Cyanosis, Ataxia, Aphasia, Nocturia, Orthopnea, Hemiparesis, Anhedonia',
       'Diplopia/double vision, Dysgeusia/altered taste'),
     medicalCase('Injuries', 'Common injuries', 'wrist',
       'Name an injury someone could get playing sports.', 'Think of a fall, a collision or an overworked muscle.',
-      'Sprain/sprained ankle/ankle sprain, Broken bone/fracture, Cut/laceration, Bruise/contusion, Concussion, Strain/pulled muscle/muscle strain, Scrape/graze/abrasion',
-      'Broken arm, Broken leg, Broken wrist, Broken nose, Broken finger, Dislocation/dislocated shoulder, Torn muscle/muscle tear, Blister, Nosebleed, Burn/friction burn, Twisted ankle',
-      'ACL tear/torn ACL, Hamstring injury/pulled hamstring, Tennis elbow, Shin splints, Black eye, Torn ligament, Broken collarbone, Broken ankle, Back injury, Knee injury',
-      'Meniscus tear/torn meniscus, Achilles tendon rupture/torn Achilles, Rotator cuff tear, Stress fracture, Heat exhaustion, Whiplash, Tendinitis/tendonitis',
-      'MCL tear/torn MCL, Plantar fasciitis, Bursitis, Groin strain, Turf toe, Runner’s knee',
+      'Sprain/sprained ankle/ankle sprain, Broken bone/fracture/broken bones/fractured bone, Cut/laceration, Bruise/contusion, Concussion/head trauma, Strain/pulled muscle/muscle strain, Scrape/graze/abrasion',
+      'Broken arm, Broken leg, Broken wrist, Broken nose, Broken finger, Dislocation/dislocated shoulder, Torn muscle/muscle tear, Blister, Nosebleed, Burn/friction burn, Twisted ankle, Muscle cramp/cramp, Sunburn, Broken rib/cracked rib, Bruised ribs, Jammed finger, Split lip/busted lip, Sore muscles, Broken toe, Broken hand, Sprained wrist, Knocked out tooth/broken tooth/chipped tooth, Neck injury, Head injury',
+      'ACL tear/torn ACL, Hamstring injury/pulled hamstring/torn hamstring/hamstring strain, Tennis elbow, Shin splints, Black eye, Torn ligament, Broken collarbone, Broken ankle, Back injury, Knee injury, Charley horse, Knee sprain/sprained knee, Shoulder injury, Hernia/sports hernia, Heat stroke/heatstroke, Dehydration, Ingrown toenail, Hip injury, Elbow injury, Shoulder separation/separated shoulder, Spinal injury/spinal cord injury, Herniated disc/slipped disc, Turf burn, Eye injury, Cauliflower ear, Broken jaw, Broken back',
+      'Meniscus tear/torn meniscus, Achilles tendon rupture/torn Achilles, Rotator cuff tear, Stress fracture, Heat exhaustion, Whiplash, Tendinitis/tendonitis, Golfer’s elbow/golfers elbow, Dislocated kneecap/patellar dislocation, Quad strain/pulled quad, Calf strain/pulled calf, Corneal abrasion/scratched cornea, Bone bruise, Frostbite, Hypothermia, Tailbone injury/bruised tailbone, Black toenail/runner’s toe, Sprained thumb, Fractured skull/skull fracture, Cracked vertebra, Labral tear/torn labrum, Jumper’s knee/patellar tendinitis, IT band syndrome/iliotibial band syndrome, Swimmer’s shoulder, Little league elbow, Cardiac arrest',
+      'MCL tear/torn MCL, Plantar fasciitis, Bursitis, Groin strain, Turf toe, Runner’s knee, Stinger/burner, Boxer’s fracture, Skier’s thumb/gamekeeper’s thumb, Jersey finger, Osgood-Schlatter disease/osgood schlatter, Sever’s disease, Compartment syndrome, Pneumothorax/collapsed lung, Ruptured spleen, Commotio cordis, PCL tear/torn PCL, Hip pointer, Spondylolysis, Morton’s neuroma, Hamate fracture, Scaphoid fracture, Retinal detachment/detached retina, Avulsion fracture, Greenstick fracture, Second impact syndrome',
       'Mallet finger, Lisfranc injury'),
     medicalCase('Immunity', 'Allergy triggers', 'capsule',
       'Name something people can be allergic to.', 'Think of food labels, pets or a spring day.',
-      'Peanuts/peanut/peanut butter, Pollen, Cats/cat, Dogs/dog, Dust, Milk/dairy, Nuts/tree nuts, Bees/bee sting/bee stings, Eggs/egg',
-      'Shellfish, Shrimp/prawns, Fish, Strawberries/strawberry, Grass, Wheat, Soy/soya, Almonds, Walnuts, Mold/mould, Penicillin, Latex',
-      'Dust mites, Sesame, Cashews, Pet dander/dander, Horses, Wasps/wasp sting, Perfume, Nickel, Apples, Kiwi, Cheese, Seafood, Hazelnuts',
-      'Ragweed, Birch pollen, Cockroaches, Mustard, Banana, Celery, Lobster, Crab, Pistachios, Aspirin, Antibiotics',
-      'Lupin/lupine, Sulfites/sulphites, Brazil nuts, Macadamia nuts, Buckwheat, Pine nuts',
+      'Peanuts/peanut/peanut butter, Pollen, Cats/cat, Dogs/dog, Dust/house dust, Milk/dairy/cow’s milk/cows milk/lactose, Nuts/tree nuts, Bees/bee sting/bee stings, Eggs/egg',
+      'Shellfish, Shrimp/prawns, Fish, Strawberries/strawberry, Grass, Wheat, Soy/soya, Almonds, Walnuts, Mold/mould, Penicillin/amoxicillin, Latex, Insect stings/insect bites, Gluten, Chocolate, Trees/tree pollen, Feathers/down, Rabbits, Poison ivy/poison oak, Smoke/cigarette smoke, Makeup/cosmetics, Soap/laundry detergent/detergent',
+      'Dust mites, Sesame, Cashews, Pet dander/dander, Horses, Wasps/wasp sting, Perfume, Nickel, Apples, Kiwi, Cheese, Seafood, Hazelnuts, Mosquito bites/mosquitoes, Peaches/peach, Tomatoes/tomato, Pecans, Weeds, Wool, Birds, Hamsters/guinea pigs, Sunscreen, Hair dye, Ibuprofen, Corn, Oats, Avocado, Coconut, Pineapple, Mango, Oysters, Clams, Mussels, Scallops, Squid, Octopus, Food coloring/food dye/red dye, Plums, Carrots, Cherries, Peas',
+      'Ragweed, Birch pollen, Cockroaches, Mustard, Banana, Celery, Lobster, Crab, Pistachios, Aspirin, Antibiotics, Fire ants, Hornets/yellow jackets, Mice/rats/rodents, Chickpeas, Lentils, Garlic, Onions, Cinnamon, Sulfa drugs/sulfonamides, Contrast dye, MSG, Adhesive/bandages/medical tape, Chlorine, Sunlight/sun allergy, Cold/cold urticaria, Exercise, Rubber, Formaldehyde, Gold, Cobalt, Codeine, NSAIDs, Anesthesia/anaesthesia, Vaccines, Eggplant/aubergine, Bell peppers, Rice',
+      'Lupin/lupine, Sulfites/sulphites, Brazil nuts, Macadamia nuts, Buckwheat, Pine nuts, Yeast, Gelatin, Fenugreek, Pea protein, Quinoa, Saffron, Water/aquagenic urticaria, Semen/seminal plasma, Chlorhexidine, PPD/paraphenylenediamine, Balsam of Peru, Lanolin, Propylene glycol, Insulin',
       'Alpha-gal, Carmine')
   ],
   [
     medicalCase('Physiology', 'Blood contents', 'molecule',
       'Name something normally found in human blood.', 'Think of the liquid itself, its cells or anything it carries through the body.',
-      'Water, Red blood cells/red blood cell/RBC/RBCs, White blood cells/white blood cell/WBC/WBCs, Oxygen/O2, Plasma, Sugar/glucose/blood sugar, Iron',
-      'Platelets/platelet, Hemoglobin/haemoglobin, Carbon dioxide/CO2, Protein/proteins, Salt, Sodium, Cholesterol, Hormones, Antibodies/antibody',
-      'Insulin, Potassium, Calcium, Fat/fats/lipids, Nutrients, Vitamins, Urea, Amino acids, Electrolytes, Antigens, Adrenaline',
-      'Albumin, Lymphocytes/lymphocyte, Neutrophils/neutrophil, Chloride, Bicarbonate, Creatinine, Fibrinogen, Cortisol, Magnesium',
-      'Monocytes/monocyte, Eosinophils/eosinophil, Bilirubin, Globulin, Ferritin, Transferrin',
+      'Water, Red blood cells/red blood cell/RBC/RBCs, White blood cells/white blood cell/WBC/WBCs, Oxygen/O2, Plasma/blood plasma, Sugar/glucose/blood sugar, Iron',
+      'Platelets/platelet, Hemoglobin/haemoglobin, Carbon dioxide/CO2, Protein/proteins, Salt, Sodium, Cholesterol, Hormones/hormone, Antibodies/antibody/immunoglobulins/immunoglobulin/IgG/IgA/IgM/IgE',
+      'Insulin, Potassium, Calcium, Fat/fats/lipids, Nutrients, Vitamins, Urea, Amino acids, Electrolytes, Antigens, Adrenaline, Cells/blood cells, Minerals, Waste/waste products, Enzymes',
+      'Albumin, Lymphocytes/lymphocyte, Neutrophils/neutrophil, Chloride, Bicarbonate, Creatinine, Fibrinogen, Cortisol, Magnesium, Triglycerides/triglyceride, Phosphate, Nitrogen, Thyroid hormone, T cells/T cell, B cells/B cell, Clotting factors/clotting factor, Lactic acid/lactate, Uric acid, Zinc, Ketones',
+      'Monocytes/monocyte, Eosinophils/eosinophil, Bilirubin, Globulin, Ferritin, Transferrin, Thrombin, Prothrombin, Complement, Cytokines, Interferon, Erythropoietin/EPO, Lipoproteins/lipoprotein/LDL/HDL, Natural killer cells/NK cells, Granulocytes/granulocyte, Stem cells, Nitric oxide, Copper, Hepcidin, C-reactive protein/CRP, Troponin, Plasminogen, Von Willebrand factor, Haptoglobin, Ceruloplasmin, Thrombopoietin, Iodine, Selenium, Ammonia, Platelet factor 4',
       'Basophils/basophil, Reticulocytes/reticulocyte'),
     medicalCase('Physiology', 'Food journey', 'citrus',
       'Name a body part that helps us digest food.', 'Follow a bite of food from your mouth. Include organs that make digestive juices.',
-      'Stomach, Mouth, Teeth/tooth, Intestines/intestine/gut, Tongue',
-      'Liver, Small intestine/small bowel, Large intestine/large bowel, Esophagus/oesophagus/food pipe, Pancreas, Colon',
-      'Gallbladder, Salivary glands/salivary gland, Throat/pharynx, Jaw/mandible, Rectum, Molars/molar',
+      'Stomach, Mouth, Teeth/tooth/chompers, Intestines/intestine/gut/bowels/bowel, Tongue',
+      'Liver, Small intestine/small bowel, Large intestine/large bowel, Esophagus/oesophagus/food pipe, Pancreas, Colon, Lips/lip, Gums/gum, Belly/tummy/abdomen',
+      'Gallbladder, Salivary glands/salivary gland, Throat/pharynx, Jaw/mandible, Rectum, Molars/molar, Appendix, Anus, Taste buds/taste bud, Epiglottis, Uvula, Palate/roof of the mouth, Canine teeth/canines, Premolars/premolar',
       'Duodenum, Jejunum, Ileum, Cecum/caecum, Bile duct, Villi/villus, Incisors/incisor',
-      'Parotid gland/parotid, Pylorus, Sigmoid colon, Submandibular gland, Sublingual gland',
+      'Parotid gland/parotid, Pylorus/pyloric sphincter, Sigmoid colon, Submandibular gland, Sublingual gland, Lower esophageal sphincter/LES/cardiac sphincter, Ileocecal valve, Ascending colon, Transverse colon, Descending colon, Microvilli, Pancreatic duct, Common bile duct, Anal sphincter, Peyer’s patches/peyers patches, Mesentery, Parietal cells, Chief cells, Gastric glands, Hepatic duct, Rugae, Crypts of Lieberkühn/intestinal crypts, Lacteals/lacteal, Haustra, Hepatocytes, Gastric pits, Goblet cells, Ampulla of Vater/hepatopancreatic ampulla, Cystic duct, Enteric nervous system',
       'Sphincter of Oddi, Brunner’s glands'),
     medicalCase('Neuroscience', 'Senses', 'brain',
       'Name a sense or something your body can sense.', 'Start with the five senses, then try balance or sensations in your skin.',
-      'Sight/vision/seeing, Hearing/sound/hear, Smell/olfaction/smelling, Taste/tasting, Touch/feeling, Pain',
-      'Heat/hot/warmth, Cold, Temperature, Light, Pressure, Balance, Hunger, Thirst, Color/colour/colors/colours, Movement/motion',
-      'Vibration, Itch/itching, Texture, Sweetness/sweet, Saltiness/salty, Sourness/sour, Bitterness/bitter, Fullness, Pitch',
-      'Umami/savory/savoury, Acceleration, Body position/position, Stretch, Gravity, Depth, Rotation, Bladder fullness',
-      'Proprioception, Interoception, Nociception, Blood pressure, Carbon dioxide levels/CO2 levels',
+      'Sight/vision/seeing, Hearing/sound/hear, Smell/olfaction/smelling, Taste/tasting, Touch/feeling, Pain/hurt',
+      'Heat/hot/warmth, Cold, Temperature/thermoreception, Light, Pressure, Balance/equilibrium/vestibular sense, Hunger, Thirst, Color/colour/colors/colours, Movement/motion',
+      'Vibration, Itch/itching, Texture, Sweetness/sweet, Saltiness/salty, Sourness/sour, Bitterness/bitter, Fullness, Pitch, Tickle/tickling, Brightness, Loudness/volume, Weight, Shape, Size, Softness/hardness, Nausea, Tiredness/fatigue/sleepiness',
+      'Umami/savory/savoury, Acceleration, Body position/position, Stretch, Gravity, Depth, Rotation, Bladder fullness, Time/sense of time, Direction/sense of direction, Heartbeat/heart rate, Humidity/wetness, Air movement/wind, Speed, Spiciness/spicy, Distance, Smoothness, Need to pee/urge to urinate, Need to poop',
+      'Proprioception, Interoception, Nociception, Blood pressure, Carbon dioxide levels/CO2 levels, Breathlessness/air hunger, Muscle tension, Mechanoreception, Chemoreception, Thermoception, Equilibrioception, Chronoception, Fat taste/oleogustus, Kokumi, Chemesthesis, Stereognosis, Graphesthesia, Two-point discrimination',
       'Osmolality/osmolarity, Kinesthesia/kinaesthesia')
   ]
 ]
@@ -1410,7 +1476,7 @@ function createFigures(paint) {
 
   // The patient turns with the hinged backrest. Pitch is signed here:
   // during a camera orbit we sometimes see the face from above the cap.
-  function patientHead(c, radius, az, pitch, tilt, skin, awake, cap) {
+  function patientHead(c, radius, az, pitch, tilt, skin, eyes, unmasked, cap) {
     local(c, radius, tilt)
     const { at, arc, limit } = faceMap(az, clamp(pitch, -.98, .98))
     const up = sqrt(1 - pitch * pitch)
@@ -1435,7 +1501,7 @@ function createFigures(paint) {
         path([at(a - az, crown + .065), at(a - az + .065, crown + .197)], null, '#234c6336', .025)
       }
     }
-    const eyesOpen = awake > .55
+    const lids = clamp(eyes)
     for (const s of [-1, 1]) {
       const a = s * .365
       if (abs(az + a) > limit(.145)) continue
@@ -1444,9 +1510,14 @@ function createFigures(paint) {
       const brow = arc(a - .16, a + .16, .305, 0, 6)
       brow.forEach((p, i) => { p[1] -= .03 * sin(i * PI / 6) })
       path(brow, null, '#623d33b5', .034)
-      if (eyesOpen) {
-        oval(x, y, .074, .112, '#28323a')
-        oval(x + .025, y - .04, .022, .022, '#ffffff')
+      if (lids > .12) {
+        // Heavy upper lids cover the top of each iris while the patient is groggy.
+        const h = .112 * lids, top = y + .055 * (1 - lids)
+        oval(x, top, .074, h, '#28323a')
+        if (lids > .45) oval(x + .025, top - .035 * lids, .02, .02, '#ffffffd0')
+        const lid = arc(a - rw, a + rw, .135 + .1 * lids, 0, 6)
+        lid.forEach((p, i) => { p[1] -= .018 * sin(i * PI / 6) })
+        path(lid, null, '#472c2e', .04)
       } else {
         const eyelid = arc(a - rw, a + rw, .16, 0, 6)
         eyelid.forEach((p, i) => { p[1] += .071 * sin(i * PI / 6) })
@@ -1456,12 +1527,12 @@ function createFigures(paint) {
     }
     if (abs(az) < limit(-.34)) {
       const mouth = arc(-.163, .163, -.34, 0, 7)
-      mouth.forEach((p, i) => { p[1] += (eyesOpen ? .105 : .025) * sin(i * PI / 7) })
+      mouth.forEach((p, i) => { p[1] += (.025 - .012 * lids) * sin(i * PI / 7) })
       path(mouth, null, '#743a31', .044)
     }
-    if (awake < .4 && abs(az) < 1.74) {
+    if (unmasked < 1 && abs(az) < 1.74) {
       // A translucent mask with a narrow seal and side straps.
-      g.globalAlpha *= 1 - awake * 2.5
+      g.globalAlpha *= 1 - unmasked
       for (const s of [-1, 1]) {
         const strap = arc(s * .35, s * 1.48, -.26, 0, 7)
         strap.forEach((p, i) => { p[1] -= i * .013 })
@@ -2205,6 +2276,7 @@ const theatre = (() => {
   const norm = a => mul(a, 1 / (len(a) || 1))
   const inOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
   const outC = t => 1 - (1 - t) ** 3
+  const smooth = t => t * t * t * (t * (t * 6 - 15) + 10)
   const outBack = t => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2
   const span = (t, a, b) => clamp((t - a) / (b - a))
   const bell = (t, a, b) => Math.sin(span(t, a, b) * PI)
@@ -2588,7 +2660,7 @@ const theatre = (() => {
       surgeon: staff('surgeon'), assistant: staff('assistant'), nurse: staff('nurse'), anaes: staff('anaes'),
       wound: { marker: phase === 'idle' ? 0 : 1, cut: 0, jag: 0, glow: -1, open: 0, frame: 0, inside: 0, stitches: 0, staples: 0, scar: 0, fine: 0, gold: 0, star: 0, plasters: 0, bandage: 0, squash: 1 },
       ports: [], flyer: null, thread: null, taken: {}, pip: 0, iris: 0, scope: 0, robot: null,
-      patient: { sit: 0, wave: 0 }, monitor: { alarm: 0, referred: 0, label: null, color: null },
+      patient: { sit: 0, wave: 0, raise: 0, eyes: 0, mask: 0, nod: 0, look: 0, twitch: 0 }, focus: null, monitor: { alarm: 0, referred: 0, label: null, color: null },
       cheer: 0, tray: 0, shrug: 0, lasers: 0,
     }
   }
@@ -2775,21 +2847,39 @@ const theatre = (() => {
   ]
   const MISSES = {
     timeout: {
-      dur: 2000, zoom: 1.5, label: 'TIME UP',
-      cues: [[0, 'alarm'], [700, 'alarm'], [950, 'pat']],
+      // The patient stirs, the anaesthetist lifts the mask away and the
+      // patient props up slowly, still groggy, for a sleepy little wave.
+      dur: 3000, zoom: 1.3, label: 'TIME UP',
+      cues: [[0, 'alarm'], [650, 'alarm'], [1350, 'pat']],
       fx: [],
       pose(t, S) {
-        S.monitor.alarm = 1 - span(t, 1500, 2000) * .5
+        S.focus = [5.7, 8.7, 2.95]
+        S.monitor.alarm = 1 - span(t, 1800, 2600) * .5
         S.lampOn = t < 450 ? (Math.sin(t / 25) > 0 ? 1 : .35) : .45
         if (t > 300) S.lamp = add(site.p, [-1.4, -3, 1.4])
-        S.patient.sit = inOut(span(t, 250, 950))
-        S.patient.wave = span(t, 850, 1100)
         S.wound.marker = 1 - span(t, 200, 400)
-        const up = Math.min(1, bell(t, 100, 2000) * 2)
-        for (const p of [S.surgeon, S.assistant]) {
-          const fx = Math.cos(p.face), fy = Math.sin(p.face)
-          hold(p, 'lh', [p.x + fx * .35 - fy * .55, p.y + fy * .35 + fx * .55, 4.45], up)
-          hold(p, 'rh', [p.x + fx * .35 + fy * .55, p.y + fy * .35 - fx * .55, 4.45], up)
+        const p = S.patient
+        p.twitch = bell(t, 120, 520)
+        const flutter = Math.max(.35 * bell(t, 200, 470), .5 * bell(t, 600, 860))
+        const open = .6 * smooth(span(t, 950, 1450)) + .25 * smooth(span(t, 2150, 2550))
+        p.eyes = Math.max(flutter, open) * (1 - Math.max(bell(t, 1650, 1800), bell(t, 2620, 2760)))
+        p.mask = smooth(span(t, 620, 1050))
+        p.sit = smooth(span(t, 950, 2100))
+        // The head lags behind the back as it rises, then droops a little.
+        p.nod = -.3 * bell(t, 950, 1550) + .16 * smooth(span(t, 1500, 2150)) + .04 * Math.sin(t / 240) * span(t, 1500, 2100)
+        p.look = .4 * smooth(span(t, 1750, 2400))
+        p.raise = smooth(span(t, 2050, 2380)) * (1 - smooth(span(t, 2700, 3000)))
+        p.wave = Math.sin((t - 2150) / 105) * bell(t, 2150, 2780)
+        const reach = smooth(span(t, 280, 640)) * (1 - smooth(span(t, 1250, 1700)))
+        hold(S.anaes, 'rh', mixP([4.95, 8.2, 3.28], [4.05, 8.75, 3.75], p.mask), reach)
+        hold(S.anaes, 'lh', [4.6, 8.75, 3.0], reach * .8)
+        // The team startles, steps back and lowers their hands.
+        const startle = Math.min(1, bell(t, 60, 1500) * 1.7), back = smooth(span(t, 60, 450)) * .22
+        for (const who of [S.surgeon, S.assistant]) {
+          const fx = Math.cos(who.face), fy = Math.sin(who.face)
+          who.x -= fx * back; who.y -= fy * back
+          hold(who, 'lh', [who.x + fx * .7 - fy * .4, who.y + fy * .7 + fx * .4, 3.0], startle)
+          hold(who, 'rh', [who.x + fx * .7 + fy * .4, who.y + fy * .7 - fx * .4, 3.0], startle)
         }
       },
     },
@@ -2823,7 +2913,7 @@ const theatre = (() => {
     }
   }
   function confetti() {
-    const colors = ['#f6b72a', '#e0464f', '#3d68d8', '#2f8f83', '#7650d8', '#ffffff']
+    const colors = [...tiers.map(t => t.color), '#ffffff']
     for (let i = 0; i < 90; i++) {
       const a = rand() * TAU, r = rand() * 3.5
       parts.push({
@@ -3014,15 +3104,17 @@ const theatre = (() => {
 
   // ---------- the patient and the table ----------
   const breath = () => Math.sin(now / 1000 * TAU / 3.6) * .5 + .5
-  function patientArm(T, sit, wave) {
+  function patientArm(T, sit, raise, wave, twitch) {
     softBox(6.53, 9.16, 1.89, .92, 2.37, .105, '#c5d6e3', .09)
     softBox(6.57, 9.19, 2, .84, 2.29, .085, '#344d59', .09)
     const shoulder = T(5.8, 8.75, 2.46)
-    const lift = Math.sin(now / 148) * .33 * wave
-    const elbow = mixP([6.95, 9.55, 2.323], add(shoulder, [.62, .84, -.64]), sit)
-    const target = add(elbow, [.18 + lift, .77, 1.11])
-    const wrist = mixP([7.03, 10.85, 2.256], target, sit)
-    wrist[2] += Math.sin(PI * sit) * .45
+    // Off the arm board, the upper arm hangs at the side and the forearm
+    // rests on the lap. A raised forearm gives a small, slow wave.
+    const elbow = mixP([6.95, 9.55, 2.323], add(shoulder, [.55, .72, -.95]), sit)
+    const lap = add(elbow, [1.08, -.5, .16])
+    const up = add(elbow, [.22 + wave * .32, .3 - wave * .08, 1.1])
+    const wrist = mixP(mixP([7.03, 10.85, 2.256], lap, sit), up, raise)
+    wrist[2] += Math.sin(PI * sit) * .28 + twitch * .05
     const forward = norm(sub(wrist, elbow))
     const palm = add(wrist, mul(forward, .18))
     const side = norm([1, -forward[0] * forward[1], -forward[0] * forward[2]])
@@ -3035,13 +3127,14 @@ const theatre = (() => {
       segment(wrist, end, .143, .162, patientSkin)
       for (let i = 0; i < 4; i++) {
         const s = (i - 1.5) * .075, start = add(end, mul(side, s))
-        const tip = add(add(start, mul(forward, [.195, .259, .279, .237][i])), mul(side, s * (.2 + wave)))
+        const tip = add(add(add(start, mul(forward, [.195, .259, .279, .237][i] * (1 - .25 * twitch * (i % 2)))), mul(side, s * (.2 + .6 * raise))), [0, 0, twitch * .04 * ((i + 1) % 2)])
         segment(start, tip, .047, .038, patientSkin)
       }
       segment(add(wrist, mul(side, .109)), add(palm, mul(side, .213)), .077, .054, patientSkin)
     }, .2)
     // The line follows the wrist as the patient sits up.
-    const hub = add(wrist, [.03, .02 + .121 * sit, .147 * (1 - sit)])
+    const off = Math.max(sit, raise)
+    const hub = add(wrist, [.03, .02 + .121 * off, .147 * (1 - off)])
     const sag = mixP([6.98, 12.1, 1.61], [6.73, 11.9, 2.71], sit)
     cable(drip, add(drip, [0, 0, -1.05]), add(sag, [-.49, .3, -.46]), sag, .019, '#b4d7e4')
     cable(sag, add(sag, [.5, -.36, .38]), add(hub, [.35, .41, .14]), hub, .019, '#b4d7e4', { bias: .23 })
@@ -3192,30 +3285,30 @@ const theatre = (() => {
 
   function patient() {
     const p = S.patient, br = breath()
-    const sit = p.sit, ang = sit * 1.09
+    const sit = p.sit, ang = sit * .86
     const ca = Math.cos(ang), sa = Math.sin(ang)
     const T = (x, y, z) => x < 7.35 ? [7.35 + (x - 7.35) * ca + (z - 2.2) * sa * clamp((7.35 - x) / 1.12), y,
       2.2 - (x - 7.35) * sa + (z - 2.2) * mix(1, ca, clamp((7.35 - x) / .98))] : [x, y, z]
     table()
     drape(T, br)
-    const head = T(4.78, 8, 2.773 + sit * .145)
+    const head = T(4.78, 8, 2.773 + sit * .12)
     const r = .535, lying = sit < .5
     segment(T(5.14, 8, 2.64), T(5.42, 8, 2.535), .218, .248, patientSkin, '', -1.09)
-    const a = ang + .29 * (1 - sit)
+    const a = ang + .29 * (1 - sit) + p.nod
     const up = [-Math.cos(a), 0, Math.sin(a)], ahead = [Math.sin(a), 0, Math.cos(a)]
-    const turn = .32 + .16 * sit
+    const turn = .32 + .16 * sit + p.look
     put(sub(head, [r, r, r]), add(head, [r, r, r]), () => {
       const az = Math.atan2(-V[1], dot(V, ahead)) + turn
       const pitch = dot(V, up)
       const tilt = Math.atan2(up[0] * cs, up[2] * cp - up[0] * sn * sp)
-      figures.patientHead(Pv(head), cam.s * r, az, pitch, tilt, patientSkin, sit, site !== SITES.head)
+      figures.patientHead(Pv(head), cam.s * r, az, pitch, tilt, patientSkin, p.eyes, p.mask, site !== SITES.head)
     }, .34)
     // The port sits on the mask, a little below the face's equator. Retract
     // the elbow to the machine before the patient sits up to wave.
     const normal = add(mul(ahead, Math.cos(turn)), [0, Math.sin(turn), 0])
     const seal = add(head, mul(add(mul(up, -.34), mul(normal, 1.025)), r))
-    breathingCircuit(seal, normal, inOut(span(sit, 0, .4)))
-    patientArm(T, sit, p.wave)
+    breathingCircuit(seal, normal, p.mask)
+    patientArm(T, sit, p.raise, p.wave, p.twitch)
 
     // the operating site
     if (lying) {
@@ -4101,7 +4194,8 @@ const theatre = (() => {
     let zoom = 1, f = ROOM
     if (act && free?.phase === 'operating') {
       zoom = act.def.zoom * (act.def.orbit ? 1 : site.zoom || 1)
-      f = add(site.p, [0, 0, S.lift || 0])
+      f = S.focus || add(site.p, [0, 0, S.lift || 0])
+      if (S.focus) zoom = act.def.zoom
     }
     const target = fit * zoom
     const k = reframe || held != null || reducedMotion.matches || free?.phase === 'results' ? 1 : 1 - Math.exp(-dt * 7)
@@ -4539,6 +4633,7 @@ function ask(i) {
   $('#topic').textContent = 'Case ' + (i + 1) + ' of ' + round.length + ' · ' + q.topic
   $('#prompt').textContent = q.prompt
   input.value = ''
+  $('.input').classList.remove('lit')
   $('#error').textContent = ''
   $('#score').hidden = false
   $('#dots').hidden = false
@@ -4550,11 +4645,48 @@ function ask(i) {
   input.focus({ preventScroll: true })
 }
 
+// A burst of colour from the answer box when an answer lands. Rarer tiers
+// get a bigger ring, more sparks and a longer glow; the robot gets a rainbow.
+function aura(t) {
+  if (reducedMotion.matches) return
+  const level = tiers.indexOf(t), box = $('.input').getBoundingClientRect(), s = stage.getBoundingClientRect()
+  const x = box.left - s.left + box.width / 2, y = box.top - s.top + box.height / 2
+  const robot = level === tiers.length - 1
+  const add = (cls, css, frames, options) => {
+    const el = document.createElement('div')
+    el.className = 'aura ' + cls
+    el.style.cssText = '--c:' + (css.c || t.color) + ';--i:' + t.ink + ';left:' + x + 'px;top:' + y + 'px;' + (css.extra || '')
+    if (css.html) el.innerHTML = css.html
+    stage.append(el)
+    el.animate(frames, { easing: 'cubic-bezier(.16,.84,.3,1)', fill: 'both', ...options }).onfinish = () => el.remove()
+  }
+  $('.input').style.setProperty('--c', t.color)
+  $('.input').classList.add('lit')
+  add('wash', { extra: 'left:0;top:0;--x:' + x + 'px;--y:' + y + 'px' },
+    [{ opacity: 0 }, { opacity: .55 + level * .09, offset: .18 }, { opacity: 0 }], { duration: 900 + level * 180 })
+  add('glow', { extra: '--s:' + (220 + level * 40) + 'px' },
+    [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 750 + level * 120 })
+  const rings = robot ? tiers.map(r => r.color) : [t.color, ...(level >= 3 ? [t.color] : [])]
+  rings.forEach((c, k) => add('ring', { c, extra: '--s:' + (120 + level * 26) + 'px' },
+    [{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(' + (2.1 + level * .3) + ')', opacity: 0 }], { duration: 760 + level * 90, delay: k * 110 }))
+  const sparks = 8 + level * 5
+  for (let i = 0; i < sparks; i++) {
+    const a = i / sparks * Math.PI * 2 + Math.random() * .4, d = 90 + level * 22 + Math.random() * 70
+    const c = robot ? tiers[i % tiers.length].color : i % 3 ? t.color : '#ffffff'
+    add('spark', { c }, [{ transform: 'translate(0,0) scale(1)', opacity: 1 },
+      { transform: 'translate(' + Math.cos(a) * d + 'px,' + Math.sin(a) * d + 'px) scale(.2)', opacity: 0 }], { duration: 600 + Math.random() * 400 + level * 60 })
+  }
+  add('pop', { html: '+' + t.points + '<small>' + t.name + (robot ? '!' : '') + '</small>' },
+    [{ transform: 'translate(-50%,-30%) scale(.6)', opacity: 0, easing: 'cubic-bezier(.2,1.4,.4,1)' }, { transform: 'translate(-50%,-110%) scale(1.08)', opacity: 1, offset: .12 },
+      { transform: 'translate(-50%,-150%) scale(1)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-190%) scale(.95)', opacity: 0 }], { duration: 1500 + level * 120, easing: 'linear' })
+}
+
 function finish(answer, status) {
   if (phase !== 'ask') return
   phase = 'operating'
   timer.running = false
   entries[current] = { answer, status, typed: input.value.trim() }
+  if (answer) aura(answer.tier)
   input.blur()
   $('#entry').hidden = true
   $('#fast').hidden = false
@@ -4577,7 +4709,13 @@ $('form').onsubmit = e => {
   const answer = matchAnswer(round[current], input.value)
   if (!answer) {
     if (!reducedMotion.matches) $('.input').animate([0, -6, 6, -4, 0].map(x => ({ transform: 'translateX(' + x + 'px)' })), { duration: 280 })
+    const near = suggestions(round[current], input.value)
     $('#error').textContent = input.value.trim() ? 'That’s not on this list. Try another answer.' : 'Type an answer first.'
+    if (near.length) {
+      // A typo that sits between answers: offer each instead of guessing.
+      $('#error').innerHTML = 'Did you mean ' + near.map(n => '<button type="button" class="suggest">' + esc(n) + '</button>').join(near.length > 2 ? ', ' : ' or ') + '?'
+      for (const b of $('#error').querySelectorAll('.suggest')) b.onclick = () => { input.value = b.textContent; $('#error').textContent = ''; input.focus() }
+    }
     if (input.value.trim()) theatre.fumble()
     input.focus()
     return
@@ -4611,6 +4749,7 @@ function answerKey(q, mine) {
 
 function reveal(i) {
   phase = 'reveal'
+  for (const el of stage.querySelectorAll('.aura')) el.remove()
   const q = round[i], e = entries[i], t = e.answer?.tier
   const last = i === round.length - 1
   const rarest = q.answers.filter(a => a[0] === tiers.at(-1).points).map(a => a[1])
@@ -4618,7 +4757,7 @@ function reveal(i) {
   if (t) {
     head = '<div class="medal" style="--c:' + t.color + ';--i:' + t.ink + '">' + icon(t.icon) + '</div>' +
       '<div><small>Recovery: ' + t.recovery + '</small><strong>' + t.title + '</strong></div><b class="gain" style="--c:' + t.color + '">+' + t.points + '</b>'
-    const typed = e.typed && e.typed.toLowerCase() !== e.answer.label.toLowerCase() ? '<span class="small typed">You typed “' + esc(e.typed) + '”</span>' : ''
+    const typed = e.typed && e.typed.toLowerCase() !== e.answer.label.toLowerCase() ? '<span class="small typed">' + (e.answer.corrected ? 'Autocorrected from' : 'You typed') + ' “' + esc(e.typed) + '”</span>' : ''
     body = '<p>Your answer: <strong>' + esc(e.answer.label) + '</strong>' + typed + '</p>' +
       (t === tiers.at(-1) ? '<p class="small">Top procedure. ' + (rarest.length > 1 ? 'Only ' + rarest.length + ' answers earn' : 'This is the only answer that earns') + ' the robot.</p>' :
         '<p class="small">The robot was waiting for ' + rarest.map(esc).join(' or ') + '.</p>')

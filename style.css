@@ -38,7 +38,7 @@ header{display:flex;align-items:center;gap:16px;height:clamp(60px,8.8cqh,84px);p
 #score span{font-size:14px;color:var(--muted)}
 #dots{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;pointer-events:none}
 #dots span{width:12px;height:12px;border-radius:10px;background:#d5e2e3;transition:width .25s,background-color .25s}
-#dots span[style]{background:var(--c)}
+#dots span[style]{background:var(--shine);box-shadow:0 0 10px color-mix(in srgb,var(--c) 70%,transparent)}
 #dots .miss{background:repeating-linear-gradient(-45deg,#11292c55 0 2px,transparent 2px 4px);border:1px solid #11292c40}
 #dots .now{width:30px;background:var(--teal)}
 
@@ -78,7 +78,7 @@ header{display:flex;align-items:center;gap:16px;height:clamp(60px,8.8cqh,84px);p
 /* Start screen and score legend */
 .procedures{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .procedures li{display:grid;grid-template-columns:32px auto 1fr auto;align-items:center;gap:9px;font-size:14px;padding:6px;border-radius:12px}
-.procedures i{width:32px;height:32px;border-radius:10px;background:var(--c);color:var(--i);display:grid;place-items:center;box-shadow:inset 0 -2px 0 #0002}
+.procedures i{width:32px;height:32px;border-radius:10px;background:var(--shine);color:var(--i);display:grid;place-items:center;box-shadow:inset 0 -2px 0 #0002}
 .procedures i svg{width:20px;height:20px;stroke-width:2.1}
 .procedures span{color:var(--muted)}
 .procedures b{font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--c) 80%,#11292c);font-weight:800}
@@ -128,9 +128,9 @@ header{display:flex;align-items:center;gap:16px;height:clamp(60px,8.8cqh,84px);p
 #reveal .head{display:flex;align-items:center;gap:12px}
 #reveal .head small{display:block;font-size:14px;color:var(--muted)}
 #reveal .head strong{display:block;font-size:clamp(23px,2cqw,31px);font-weight:800;letter-spacing:-.035em;line-height:1.1}
-.medal{flex:none;width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:var(--c);color:var(--i);box-shadow:inset 0 -4px 0 #0003,0 6px 16px color-mix(in srgb,var(--c) 35%,transparent)}
+.medal{flex:none;width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:var(--shine);color:var(--i);box-shadow:inset 0 -4px 0 #0002,inset 0 2px 0 #fff6,0 8px 22px color-mix(in srgb,var(--c) 55%,transparent)}
 .medal svg{width:29px;height:29px;stroke-width:2.1}
-.medal.miss{--c:#d5dfe1;--i:#5a6f70;box-shadow:inset 0 -4px 0 #0001}
+.medal.miss{--c:#d5dfe1;--i:#5a6f70;background:var(--c);box-shadow:inset 0 -4px 0 #0001}
 .gain{flex:none;margin-left:auto;font-size:clamp(24px,2.3cqw,34px);font-weight:800;color:color-mix(in srgb,var(--c,#8a9b98) 78%,#11292c)}
 #reveal p+p{margin-top:calc(6px - var(--gap))}
 .typed{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -138,9 +138,21 @@ header{display:flex;align-items:center;gap:16px;height:clamp(60px,8.8cqh,84px);p
 #answers svg:last-child{margin-left:auto}
 .key{display:grid;gap:12px}
 .key .row{display:grid;grid-template-columns:10.5em 1fr;gap:10px;align-items:start;font-size:15px}
-.badge{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px 3px 7px;background:var(--c);color:var(--i);white-space:nowrap;justify-self:start}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px 3px 7px;background:var(--shine);color:var(--i);white-space:nowrap;justify-self:start;box-shadow:inset 0 1px 0 #fff5,0 3px 10px color-mix(in srgb,var(--c) 35%,transparent)}
 .badge svg{width:15px;height:15px;stroke-width:2.2}
 .badge.ghost{background:none;color:var(--muted);box-shadow:inset 0 0 0 1.5px #b9c5c9;padding:3px 10px}
+/* A glossy finish on every tier colour */
+[style*="--c"]{--shine:linear-gradient(150deg,color-mix(in srgb,var(--c) 62%,#fff) 0%,var(--c) 48%,color-mix(in srgb,var(--c) 82%,#3a0050) 100%)}
+/* The answer aura: a ring and a glow in the tier colour, stronger for rarer answers */
+.aura{position:absolute;z-index:5;pointer-events:none;left:0;top:0;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%}
+.aura.glow{background:radial-gradient(circle,color-mix(in srgb,var(--c) 70%,transparent) 0%,color-mix(in srgb,var(--c) 28%,transparent) 38%,transparent 68%)}
+.aura.ring{box-shadow:0 0 0 3px var(--c),0 0 26px 6px color-mix(in srgb,var(--c) 70%,transparent),inset 0 0 22px 4px color-mix(in srgb,var(--c) 55%,transparent)}
+.aura.spark{--s:10px;background:var(--c);box-shadow:0 0 12px 2px var(--c)}
+.aura.pop{width:auto;height:auto;margin:0;border-radius:999px;display:flex;align-items:baseline;gap:8px;padding:6px 20px 8px;font-weight:850;font-size:clamp(28px,3.2cqw,42px);letter-spacing:-.04em;line-height:1;background:var(--shine);color:var(--i);white-space:nowrap;box-shadow:inset 0 2px 0 #fff7,inset 0 -3px 0 #0002,0 0 0 4px #fff,0 0 38px 8px color-mix(in srgb,var(--c) 70%,transparent),0 12px 28px #0003}
+.aura.pop small{font-size:.46em;letter-spacing:0;font-weight:750}
+.aura.wash{inset:0;width:auto;height:auto;margin:0;border-radius:0;background:radial-gradient(ellipse at var(--x) var(--y),color-mix(in srgb,var(--c) 34%,transparent),transparent 70%);box-shadow:inset 0 0 90px 18px color-mix(in srgb,var(--c) 45%,transparent)}
+.input.lit{border-color:var(--c);box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 30%,transparent),0 0 34px color-mix(in srgb,var(--c) 60%,transparent)}
+.suggest{display:inline;font-weight:750;color:var(--teal);text-decoration:underline;text-underline-offset:3px;padding:0 2px;min-height:0}
 mark{background:#f6b72a55;border-radius:4px;padding:0 3px;font-weight:700;color:inherit}
 
 /* End of round */

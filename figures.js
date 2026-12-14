@@ -287,7 +287,7 @@ function createFigures(paint) {
 
   // The patient turns with the hinged backrest. Pitch is signed here:
   // during a camera orbit we sometimes see the face from above the cap.
-  function patientHead(c, radius, az, pitch, tilt, skin, awake, cap) {
+  function patientHead(c, radius, az, pitch, tilt, skin, eyes, unmasked, cap) {
     local(c, radius, tilt)
     const { at, arc, limit } = faceMap(az, clamp(pitch, -.98, .98))
     const up = sqrt(1 - pitch * pitch)
@@ -312,7 +312,7 @@ function createFigures(paint) {
         path([at(a - az, crown + .065), at(a - az + .065, crown + .197)], null, '#234c6336', .025)
       }
     }
-    const eyesOpen = awake > .55
+    const lids = clamp(eyes)
     for (const s of [-1, 1]) {
       const a = s * .365
       if (abs(az + a) > limit(.145)) continue
@@ -321,9 +321,14 @@ function createFigures(paint) {
       const brow = arc(a - .16, a + .16, .305, 0, 6)
       brow.forEach((p, i) => { p[1] -= .03 * sin(i * PI / 6) })
       path(brow, null, '#623d33b5', .034)
-      if (eyesOpen) {
-        oval(x, y, .074, .112, '#28323a')
-        oval(x + .025, y - .04, .022, .022, '#ffffff')
+      if (lids > .12) {
+        // Heavy upper lids cover the top of each iris while the patient is groggy.
+        const h = .112 * lids, top = y + .055 * (1 - lids)
+        oval(x, top, .074, h, '#28323a')
+        if (lids > .45) oval(x + .025, top - .035 * lids, .02, .02, '#ffffffd0')
+        const lid = arc(a - rw, a + rw, .135 + .1 * lids, 0, 6)
+        lid.forEach((p, i) => { p[1] -= .018 * sin(i * PI / 6) })
+        path(lid, null, '#472c2e', .04)
       } else {
         const eyelid = arc(a - rw, a + rw, .16, 0, 6)
         eyelid.forEach((p, i) => { p[1] += .071 * sin(i * PI / 6) })
@@ -333,12 +338,12 @@ function createFigures(paint) {
     }
     if (abs(az) < limit(-.34)) {
       const mouth = arc(-.163, .163, -.34, 0, 7)
-      mouth.forEach((p, i) => { p[1] += (eyesOpen ? .105 : .025) * sin(i * PI / 7) })
+      mouth.forEach((p, i) => { p[1] += (.025 - .012 * lids) * sin(i * PI / 7) })
       path(mouth, null, '#743a31', .044)
     }
-    if (awake < .4 && abs(az) < 1.74) {
+    if (unmasked < 1 && abs(az) < 1.74) {
       // A translucent mask with a narrow seal and side straps.
-      g.globalAlpha *= 1 - awake * 2.5
+      g.globalAlpha *= 1 - unmasked
       for (const s of [-1, 1]) {
         const strap = arc(s * .35, s * 1.48, -.26, 0, 7)
         strap.forEach((p, i) => { p[1] -= i * .013 })

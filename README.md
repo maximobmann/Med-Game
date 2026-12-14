@@ -17,9 +17,13 @@ Answer seven open-ended medical trivia questions each day. You have 25 seconds p
 | Microsurgery | 100 | The microscope lights up as two vessels are joined |
 | Robotic | 150 | Four arms unfold while the camera circles the table |
 
-The 21 prompts cover topics including anatomy, infections, chronic illnesses, compounds, hormones and nutrition. Each has 26–54 listed answers plus synonyms. Point values are set in advance. One or two answers per case earn 150 points.
+The 21 prompts cover topics including anatomy, infections, chronic illnesses, compounds, hormones and nutrition. Each has 32–170 listed answers plus synonyms, from everyday words to specialist terms. Point values are set in advance. One or two answers per case earn 150 points.
 
-**Hint** pauses the clock and can suggest an easy answer. **Refer** moves on. Tap the theatre to skip an animation. After each case, you can review all the listed answers. If time runs out, the patient wakes up.
+Autocorrect forgives typos, swapped letters, plurals, British and American spellings, sound-alike spellings such as *numonia*, and filler words such as *disease* or *the*. A two-letter correction must keep the first letter, so a typo cannot turn into a different real answer. When a typo sits between two answers, the game offers both instead of guessing. The answer card says when an answer was autocorrected.
+
+A correct answer sends out a ring of light, sparks and a points badge in the tier's colour. Rarer tiers get a bigger burst, and the robot gets every colour.
+
+**Hint** pauses the clock and can suggest an easy answer. **Refer** moves on. Tap the theatre to skip an animation. After each case, you can review all the listed answers. If time runs out, the patient stirs, the anaesthetist lifts away the mask and the patient props up, still groggy, for a sleepy wave.
 
 ## Career and scores
 

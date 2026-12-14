@@ -304,6 +304,7 @@ function ask(i) {
   $('#topic').textContent = 'Case ' + (i + 1) + ' of ' + round.length + ' · ' + q.topic
   $('#prompt').textContent = q.prompt
   input.value = ''
+  $('.input').classList.remove('lit')
   $('#error').textContent = ''
   $('#score').hidden = false
   $('#dots').hidden = false
@@ -315,11 +316,48 @@ function ask(i) {
   input.focus({ preventScroll: true })
 }
 
+// A burst of colour from the answer box when an answer lands. Rarer tiers
+// get a bigger ring, more sparks and a longer glow; the robot gets a rainbow.
+function aura(t) {
+  if (reducedMotion.matches) return
+  const level = tiers.indexOf(t), box = $('.input').getBoundingClientRect(), s = stage.getBoundingClientRect()
+  const x = box.left - s.left + box.width / 2, y = box.top - s.top + box.height / 2
+  const robot = level === tiers.length - 1
+  const add = (cls, css, frames, options) => {
+    const el = document.createElement('div')
+    el.className = 'aura ' + cls
+    el.style.cssText = '--c:' + (css.c || t.color) + ';--i:' + t.ink + ';left:' + x + 'px;top:' + y + 'px;' + (css.extra || '')
+    if (css.html) el.innerHTML = css.html
+    stage.append(el)
+    el.animate(frames, { easing: 'cubic-bezier(.16,.84,.3,1)', fill: 'both', ...options }).onfinish = () => el.remove()
+  }
+  $('.input').style.setProperty('--c', t.color)
+  $('.input').classList.add('lit')
+  add('wash', { extra: 'left:0;top:0;--x:' + x + 'px;--y:' + y + 'px' },
+    [{ opacity: 0 }, { opacity: .55 + level * .09, offset: .18 }, { opacity: 0 }], { duration: 900 + level * 180 })
+  add('glow', { extra: '--s:' + (220 + level * 40) + 'px' },
+    [{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }], { duration: 750 + level * 120 })
+  const rings = robot ? tiers.map(r => r.color) : [t.color, ...(level >= 3 ? [t.color] : [])]
+  rings.forEach((c, k) => add('ring', { c, extra: '--s:' + (120 + level * 26) + 'px' },
+    [{ transform: 'scale(.25)', opacity: 1 }, { transform: 'scale(' + (2.1 + level * .3) + ')', opacity: 0 }], { duration: 760 + level * 90, delay: k * 110 }))
+  const sparks = 8 + level * 5
+  for (let i = 0; i < sparks; i++) {
+    const a = i / sparks * Math.PI * 2 + Math.random() * .4, d = 90 + level * 22 + Math.random() * 70
+    const c = robot ? tiers[i % tiers.length].color : i % 3 ? t.color : '#ffffff'
+    add('spark', { c }, [{ transform: 'translate(0,0) scale(1)', opacity: 1 },
+      { transform: 'translate(' + Math.cos(a) * d + 'px,' + Math.sin(a) * d + 'px) scale(.2)', opacity: 0 }], { duration: 600 + Math.random() * 400 + level * 60 })
+  }
+  add('pop', { html: '+' + t.points + '<small>' + t.name + (robot ? '!' : '') + '</small>' },
+    [{ transform: 'translate(-50%,-30%) scale(.6)', opacity: 0, easing: 'cubic-bezier(.2,1.4,.4,1)' }, { transform: 'translate(-50%,-110%) scale(1.08)', opacity: 1, offset: .12 },
+      { transform: 'translate(-50%,-150%) scale(1)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-190%) scale(.95)', opacity: 0 }], { duration: 1500 + level * 120, easing: 'linear' })
+}
+
 function finish(answer, status) {
   if (phase !== 'ask') return
   phase = 'operating'
   timer.running = false
   entries[current] = { answer, status, typed: input.value.trim() }
+  if (answer) aura(answer.tier)
   input.blur()
   $('#entry').hidden = true
   $('#fast').hidden = false
@@ -342,7 +380,13 @@ $('form').onsubmit = e => {
   const answer = matchAnswer(round[current], input.value)
   if (!answer) {
     if (!reducedMotion.matches) $('.input').animate([0, -6, 6, -4, 0].map(x => ({ transform: 'translateX(' + x + 'px)' })), { duration: 280 })
+    const near = suggestions(round[current], input.value)
     $('#error').textContent = input.value.trim() ? 'That’s not on this list. Try another answer.' : 'Type an answer first.'
+    if (near.length) {
+      // A typo that sits between answers: offer each instead of guessing.
+      $('#error').innerHTML = 'Did you mean ' + near.map(n => '<button type="button" class="suggest">' + esc(n) + '</button>').join(near.length > 2 ? ', ' : ' or ') + '?'
+      for (const b of $('#error').querySelectorAll('.suggest')) b.onclick = () => { input.value = b.textContent; $('#error').textContent = ''; input.focus() }
+    }
     if (input.value.trim()) theatre.fumble()
     input.focus()
     return
@@ -376,6 +420,7 @@ function answerKey(q, mine) {
 
 function reveal(i) {
   phase = 'reveal'
+  for (const el of stage.querySelectorAll('.aura')) el.remove()
   const q = round[i], e = entries[i], t = e.answer?.tier
   const last = i === round.length - 1
   const rarest = q.answers.filter(a => a[0] === tiers.at(-1).points).map(a => a[1])
@@ -383,7 +428,7 @@ function reveal(i) {
   if (t) {
     head = '<div class="medal" style="--c:' + t.color + ';--i:' + t.ink + '">' + icon(t.icon) + '</div>' +
       '<div><small>Recovery: ' + t.recovery + '</small><strong>' + t.title + '</strong></div><b class="gain" style="--c:' + t.color + '">+' + t.points + '</b>'
-    const typed = e.typed && e.typed.toLowerCase() !== e.answer.label.toLowerCase() ? '<span class="small typed">You typed “' + esc(e.typed) + '”</span>' : ''
+    const typed = e.typed && e.typed.toLowerCase() !== e.answer.label.toLowerCase() ? '<span class="small typed">' + (e.answer.corrected ? 'Autocorrected from' : 'You typed') + ' “' + esc(e.typed) + '”</span>' : ''
     body = '<p>Your answer: <strong>' + esc(e.answer.label) + '</strong>' + typed + '</p>' +
       (t === tiers.at(-1) ? '<p class="small">Top procedure. ' + (rarest.length > 1 ? 'Only ' + rarest.length + ' answers earn' : 'This is the only answer that earns') + ' the robot.</p>' :
         '<p class="small">The robot was waiting for ' + rarest.map(esc).join(' or ') + '.</p>')
