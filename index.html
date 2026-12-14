@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f8f6">
+<title>Helix • Daily challenge</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <filter id="ink" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 .03  0 0 0 0 .22  0 0 0 0 .20  -.35 -.5 -.15 1 0"/></filter>
+  <symbol id="dna" viewBox="0 0 32 32"><path d="M3 25C19 31 11 1 29 7M7 29C1 11 31 19 25 3M7 21l4 4M9 16l7 7M16 9l7 7M21 7l4 4"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.3c-1 .8-2 1-2 2.2M12 17h.01"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path stroke-width="2.5" d="M5 20V12m7 8V4m7 16V8"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="skip" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m8-12 6 6-6 6"/></symbol>
+  <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path d="M6.5 3h11v6a5.5 5.5 0 0 1-11 0zM6.5 5H2c0 4 1.5 6 5 6m10.5-6H22c0 4-1.5 6-5 6m-5 4v3m-3 0h6l1 3H8z"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="M4 16 16 4c3-3 7 1 4 4L8 20l-5 1zM14 6l4 4"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5M4 15v5h5"/></symbol>
+  <symbol id="rotate" viewBox="0 0 24 24"><path d="M8 8c-8 1-8 7 0 8l9 0c7-1 7-7-2-8M12 13l-3 3 3 3"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 16v-5m0-3h.01"/></symbol>
+  <symbol id="closeIcon" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+  <symbol id="skull" viewBox="0 0 24 24"><path d="M8 20v-3C0 15 1 3 12 3s12 12 4 14v3zM12 20v-2"/><circle cx="8.5" cy="11" r="1.6"/><circle cx="15.5" cy="11" r="1.6"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3c1 8 2 9 9 10-7 1-8 2-9 9-1-7-2-8-8-9 7-1 8-2 8-10ZM19 2v6m-3-3h6"/></symbol>
+  <symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="start" viewBox="0 0 24 24"><path d="M6 4v16l13-8z"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+</svg>
+<header class="wrap">
+  <nav>
+    <button id="rules"><svg><use href="#help"/></svg>How to play</button>
+    <div class="brand" aria-label="Helix">
+      <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="13" fill="currentColor" stroke="none"/><path d="M5 21h8l4-11 6 20 4-9h8" stroke="white" stroke-width="2.6"/></svg>Helix
+    </div>
+    <div class="tools">
+    <button id="stats"><svg><use href="#chart"/></svg>Stats</button>
+    <button id="audio" class="icon" aria-label="Sound" aria-pressed="false" title="Turn sound on"><svg><use href="#muted"/></svg></button>
+    </div>
+  </nav>
+</header>
+<main class="wrap">
+  <div class="intro"><button id="demo">Daily challenge</button>
+    <div class="date" hidden><time></time><div><span id="countdown"></span></div></div>
+  </div>
+  <div class="game">
+    <article class="card" id="gameCard">
+      <section id="play">
+        <canvas id="world" tabindex="0" aria-label="Cell arena. Aim with a click or arrow keys. Press Space to launch after answering."></canvas>
+        <div id="hud"><div id="food"><svg><use href="#spark"/></svg><strong>0</strong> / 35</div>
+        <div class="row">
+          <strong id="step" aria-live="polite"></strong>
+          <button type="button" id="score" aria-label="Round score"><svg><use href="#trophy"/></svg><strong>0</strong> pts</button>
+        </div>
+        <div id="progress" role="group" aria-label="Question navigation"></div>
+        </div>
+        <div id="question">
+          <span id="topic"></span>
+          <h2 id="prompt"></h2>
+        </div>
+        <div id="dock">
+        <p id="guide" aria-live="polite"></p>
+        <form>
+          <div class="input">
+            <input required aria-labelledby="prompt" aria-describedby="error" placeholder="Type your answer…" maxlength="90" autocomplete="off" spellcheck="false">
+            <button type="button" id="hint" aria-label="Get a hint" title="Get a hint"><svg><use href="#bulb"/></svg><span>Hint</span></button>
+          </div>
+          <p id="error" role="alert"></p>
+          <div class="actions">
+            <button type="button" id="skipButton"><span>Skip</span><svg><use href="#skip"/></svg></button>
+            <button class="primary" id="submit"><span>Submit</span><svg><use href="#arrow"/></svg></button>
+          </div>
+        </form>
+        <div id="result" hidden aria-live="polite"></div></div>
+      </section>
+      <section id="recap" hidden>
+        <h2 tabindex="-1"></h2>
+        <p id="summary"></p>
+        <div id="review"></div>
+        <div class="actions">
+          <button id="resume">Continue round</button>
+          <button id="reset"><svg><use href="#again"/></svg>Play again</button>
+          <button class="primary" id="save"><svg><use href="#download"/></svg>Save score</button>
+        </div>
+      </section>
+    </article>
+    <aside id="viewer" aria-label="Illustration and cell reward">
+      <button id="specimen" aria-label="Inspect illustration">
+        <i class="sample"></i>
+        <span id="caption"></span>
+      </button>
+      <button id="model" hidden><canvas id="cell" width="800" height="800"></canvas><span id="replay"></span></button>
+    </aside>
+  </div>
+  <section hidden class="scale" aria-label="Rarity spectrum">
+    <div class="heading"><h2>Rarity spectrum</h2><button id="scaleHelp" aria-label="How rarity works"><svg><use href="#info"/></svg></button></div>
+    <div id="tiers"></div>
+    <div class="topNote"><span id="topCount"></span><span id="previewLabel" hidden></span></div>
+  </section>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle">
+  <button class="icon" id="close" aria-label="Close"><svg><use href="#closeIcon"/></svg></button>
+  <h2 id="dialogTitle"></h2>
+  <div id="body"></div>
+</dialog>
+<script src="demo.js"></script>
+<script src="helix.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
