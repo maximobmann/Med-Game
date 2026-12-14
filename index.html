@@ -23,6 +23,9 @@
   <symbol id="contract" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5M9 20v-5H4"/></symbol>
   <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18M8 14h.2m3.8 0h.2m3.8 0h.2M8 17.5h.2m3.8 0h.2"/></symbol>
   <symbol id="list" viewBox="0 0 24 24"><path d="M10 6h11m-11 6h11m-11 6h11M3 5.5l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="operate" viewBox="0 0 24 24"><path d="M3 21 13.5 10.5M13.5 10.5c2.5-3 5-5.5 7.5-6.5-1 2.5-3.5 5-6.5 7.5z"/></symbol>
   <symbol id="tierAid" viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-40 12 12)"/><path d="M10.6 10.6h.01M13.4 13.4h.01M13.4 10.6h.01M10.6 13.4h.01"/></symbol>
@@ -38,6 +41,7 @@
   <div id="score" aria-live="polite" hidden><strong>0</strong><span>pts</span></div>
   <div class="tools">
     <button id="rules" aria-label="How to play"><svg><use href="#help"/></svg><span>How to play</span></button>
+    <button id="night" class="icon" aria-label="Night shift" aria-pressed="false" title="Night shift"><svg><use href="#moon"/></svg></button>
     <button id="audio" class="icon" aria-label="Sound" aria-pressed="false" title="Turn sound on"><svg><use href="#muted"/></svg></button>
     <button id="fullscreen" class="icon" aria-label="Enter full screen" title="Enter full screen" hidden><svg><use href="#expand"/></svg></button>
   </div>
@@ -52,7 +56,7 @@
       <h1 id="prompt"></h1>
     </section>
     <section id="dock">
-      <div id="timer" role="timer" aria-label="Time left"><div><i></i></div><span>25s</span></div>
+      <div id="timer" role="timer" aria-label="Time left"><div><i></i></div><span>30s</span></div>
       <form>
         <div class="input">
           <input id="answer" aria-labelledby="prompt" aria-describedby="error" placeholder="Type your answer…" maxlength="90" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
@@ -76,7 +80,7 @@
     </div>
     <ol class="procedures" id="procedures" aria-label="Procedures and points"></ol>
     <div class="career" id="career"></div>
-    <label class="switch"><input type="checkbox" role="switch" id="relaxed"><span></span>Relaxed mode<small id="pace">25s per case</small></label>
+    <label class="switch"><input type="checkbox" role="switch" id="relaxed"><span></span>Relaxed mode<small id="pace">30s per case</small></label>
     <button class="primary big" id="play">Scrub in<svg><use href="#arrow"/></svg></button>
   </section>
   <section id="results" class="panel" hidden>

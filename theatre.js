@@ -367,7 +367,15 @@ const theatre = (() => {
   const SITE_OF = { skull: 'head', brain: 'head', pituitary: 'head', capsule: 'chest', molecule: 'abdomen', citrus: 'abdomen', wrist: 'arm' }
 
   let site = SITES.abdomen, film = 'pelvis', phase = 'idle'
-  let act = null, held = null, fumbleAt = -1e9, now = 0
+  let act = null, held = null, fumbleAt = -1e9, now = 0, actT = 0, night = false
+  // Real time to animation time. An act may name a stretch to play in slow motion.
+  function warp(def, e) {
+    const s = def.slow
+    if (!s) return Math.min(def.dur, e)
+    const [a, b, f] = s, stretch = (b - a) / f
+    return Math.min(def.dur, e < a ? e : e < a + stretch ? a + (e - a) * f : b + e - a - stretch)
+  }
+  const realDur = def => def.dur + (def.slow ? (def.slow[1] - def.slow[0]) * (1 / def.slow[2] - 1) : 0)
   let rows = [], clockLeft = 25, clockTotal = 25, clockOn = false
   let parts = [], S = null
   const lampHome = [6.12, 8, 2.92], lampAim = [...lampHome], lampHead = [6.16, 9.01, 6.9]
@@ -541,8 +549,8 @@ const theatre = (() => {
       },
     },
     { // Robotic: lights down, the robot descends, lasers and a gold suture, then applause
-      dur: 7200, zoom: 1.42, label: 'ROBOTIC', orbit: [2000, 6200],
-      cues: [[0, 'whoosh'], [600, 'servo'], [2000, 'servo'], [3000, 'laser'], [4150, 'zip'], [5250, 'chime'], [5800, 'servo'], [5950, 'cheer']],
+      dur: 7200, zoom: 1.42, label: 'ROBOTIC', orbit: [2000, 6200], slow: [4950, 5700, .3],
+      cues: [[0, 'whoosh'], [600, 'servo'], [2000, 'servo'], [3000, 'laser'], [4150, 'zip'], [4950, 'jackpot'], [5250, 'chime'], [5800, 'servo'], [5950, 'cheer']],
       fx: [[3900, () => burst('spark', at(0, 0, .1), 18, { speed: 1.1, size: .7, colors: ['#fff3c4', '#f6b72a', '#ff8a6b'] })],
         [5250, () => burst('star', at(0, 0, .3), 8, { speed: .7, size: 1.2, color: '#f6b72a', up: .6 })],
         [5950, () => confetti()]],
@@ -1592,13 +1600,14 @@ const theatre = (() => {
       pts.push(P(target[0] + Math.cos(a) * 1.05, target[1] + Math.sin(a) * 1.05, target[2]))
     }
     ctx.save(); ctx.globalCompositeOperation = 'lighter'
+    const boost = 1 + (night ? 1.7 : 0) + (1 - S.light) * 2
     const hs = Pv(head), ts = Pv(target)
     const g = ctx.createLinearGradient(hs[0], hs[1], ts[0], ts[1])
-    g.addColorStop(0, 'rgba(255,248,225,' + .066 * lampPower + ')'); g.addColorStop(1, 'rgba(255,248,225,' + .02 * lampPower + ')')
+    g.addColorStop(0, 'rgba(255,248,225,' + .066 * lampPower * boost + ')'); g.addColorStop(1, 'rgba(255,248,225,' + .02 * lampPower * boost + ')')
     path(convex(pts)); ctx.fillStyle = g; ctx.fill()
     mapTo(target, [1.25, 0, 0], [0, 1.25, 0], q => {
       const gr = q.createRadialGradient(0, 0, 0, 0, 0, 1)
-      gr.addColorStop(0, 'rgba(255,246,214,' + .144 * lampPower + ')'); gr.addColorStop(1, 'rgba(255,246,214,0)')
+      gr.addColorStop(0, 'rgba(255,246,214,' + Math.min(.6, .144 * lampPower * boost) + ')'); gr.addColorStop(1, 'rgba(255,246,214,0)')
       q.fillStyle = gr; disc(q, 0, 0, 1); q.fill()
     })
     ctx.restore()
@@ -1909,12 +1918,22 @@ const theatre = (() => {
     S = fresh()
     let t = 0
     if (act) {
-      t = held ?? Math.min(act.def.dur, now - act.t0)
+      t = held ?? warp(act.def, now - act.t0)
+      actT = t
       if (held == null) {
-        while (act.cue < act.def.cues.length && act.def.cues[act.cue][0] <= t) api.onSound?.(act.def.cues[act.cue++][1])
+        while (act.cue < act.def.cues.length && act.def.cues[act.cue][0] <= t) {
+          const cue = act.def.cues[act.cue++][1]
+          api.onSound?.(cue); api.onCue?.(cue)
+        }
         while (act.fx < act.def.fx.length && act.def.fx[act.fx][0] <= t) act.def.fx[act.fx++][1]()
       }
       act.def.pose(t, S)
+      // During any procedure the room dims and the lamp pools on the table in the tier colour.
+      if (ACTS.includes(act.def)) {
+        const env = smooth(span(t, 0, 450)) * (1 - smooth(span(t, act.def.dur - 650, act.def.dur)))
+        S.light = Math.min(S.light, 1 - .36 * env)
+        S.tint = act.color; S.tintK = env
+      }
       S.monitor.label = act.def.label; S.monitor.color = act.color
       if (S.monitor.alarm || S.monitor.referred) S.monitor.label = null
       if (t >= act.def.dur && !act.finished && held == null) {
@@ -1929,7 +1948,7 @@ const theatre = (() => {
       S.tray = .06 * (1 - f)
       S.nurse.face += Math.sin(f * PI * 6) * .5 * (1 - f)
     }
-    if (!act && phase === 'ask') idleMotion(S)
+    if (!act && (phase === 'ask' || phase === 'idle')) idleMotion(S)
     stepParts(held == null ? dt : 0)
     // camera
     const orbit = act?.def.orbit
@@ -1959,7 +1978,7 @@ const theatre = (() => {
   // or cheering spectators. Keep the room sharp without repainting it at 60Hz.
   function drawBackdrop() {
     const date = Math.floor(Date.now() / 1000)
-    const key = [date, film, phase === 'idle', cam.yaw, cam.s.toFixed(2),
+    const key = [date, film, phase === 'idle', night, cam.yaw, cam.s.toFixed(2),
       ...P(8, 8, 0).map(v => v.toFixed(1)), S.cheer ? now : 0].join()
     if (key === backdropKey) return
     backdropKey = key
@@ -1967,13 +1986,42 @@ const theatre = (() => {
     back.clearRect(0, 0, W, H)
     drawFloor()
     drawWalls()
+    if (night) nightfall(back)
+  }
+  // Night shift: deepen everything already drawn, then let screens and the lamp glow.
+  function nightfall(g) {
+    g.save(); g.globalCompositeOperation = 'source-atop'
+    g.fillStyle = 'rgba(9,17,46,.52)'; g.fillRect(0, 0, W, H)
+    g.restore()
+    if (g !== ctx) return
+    g.save(); g.globalCompositeOperation = 'lighter'
+    for (const [p, r, c] of GLOWS) {
+      const s = Pv(p), R = r * cam.s, gr = g.createRadialGradient(s[0], s[1], 0, s[0], s[1], R)
+      gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)')
+      g.fillStyle = gr; g.fillRect(s[0] - R, s[1] - R, 2 * R, 2 * R)
+    }
+    g.restore()
+  }
+  const GLOWS = [[[2.35, 9.4, 1.9], 1.1, 'rgba(90,200,255,.16)'], [[8, 8, 2.4], 3.2, 'rgba(120,170,255,.07)']]
+  function vignette() {
+    const x = cam.cx * W, y = cam.cy * H, r = Math.hypot(W, H) * .62
+    const g = ctx.createRadialGradient(x, y, r * .45, x, y, r)
+    g.addColorStop(0, 'rgba(10,30,40,0)'); g.addColorStop(1, night ? 'rgba(2,6,20,.55)' : 'rgba(17,47,52,.17)')
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
   }
   function idleMotion(S) {
     const q = now / 1000
     const n = S.nurse
     hold(n, 'rh', add(TRAY, [-.3 + .35 * Math.sin(q * .9), -.2, 0]), .75 + .25 * Math.sin(q * 1.3))
     hold(S.anaes, 'rh', [2.62, 8.5, 2.3 + .05 * breath()], .9)
-    const low = clockOn && clockLeft < 7
+    // The team at ease: the surgeon leans in to talk, the assistant thinks it over.
+    const s = S.surgeon, a = S.assistant
+    s.lean = .12 + .1 * Math.sin(q * .6)
+    const think = Math.max(0, Math.sin(q * .42)) ** 2
+    hold(a, 'rh', [a.x + Math.cos(a.face) * .32, a.y + Math.sin(a.face) * .32, 3.75], think * .9)
+    const point = Math.max(0, Math.sin(q * .31 + 2)) ** 3
+    hold(s, 'lh', add(site.p, [-.4 * Math.cos(s.face), -.4 * Math.sin(s.face), .55]), point * .8)
+    const low = phase === 'ask' && clockOn && clockLeft < 7
     if (low) S.surgeon.bob = Math.abs(Math.sin(q * 9)) * .03
   }
   function render() {
@@ -1993,6 +2041,7 @@ const theatre = (() => {
     for (const s of shadows) s()
     ctx.restore()
     for (const it of ordered()) it.draw()
+    if (night) nightfall(ctx)
     lampLight()
     if (S.light < 1) {
       const c = Pv(site.p), r = 3.2 * cam.s
@@ -2000,10 +2049,19 @@ const theatre = (() => {
       g.addColorStop(0, 'rgba(6,16,24,0)'); g.addColorStop(1, 'rgba(6,16,24,' + (1 - S.light) * 1.2 + ')')
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
     }
+    if (S.tintK > 0) {
+      // A pool of coloured light on the operating site
+      const c = Pv(site.p), r = 1.5 * cam.s
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'
+      const g = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], r)
+      g.addColorStop(0, tone(S.tint, 1, .2 * S.tintK)); g.addColorStop(.55, tone(S.tint, 1, .08 * S.tintK)); g.addColorStop(1, tone(S.tint, 1, 0))
+      ctx.fillStyle = g; ctx.fillRect(c[0] - r, c[1] - r, 2 * r, 2 * r); ctx.restore()
+    }
+    vignette()
     lasers()
     drawParts()
-    if (S.pip > 0) endoscope(S.pip, act ? (held ?? now - act.t0) : 0)
-    if (S.iris > 0) eyepiece(S.iris, act ? (held ?? now - act.t0) : 0)
+    if (S.pip > 0) endoscope(S.pip, act ? actT : 0)
+    if (S.iris > 0) eyepiece(S.iris, act ? actT : 0)
   }
   function frame(ts) {
     requestAnimationFrame(frame)
@@ -2039,7 +2097,8 @@ const theatre = (() => {
       free = rect
       fit = rect.phase === 'operating'
         ? Math.min(rect.width / 12, rect.height / 10)
-        : Math.min(rect.width / 24.7, rect.height / 19.5)
+        : rect.phase === 'ask' ? Math.min(rect.width / 19, rect.height / 14.8)
+        : Math.min(rect.width / 21, rect.height / 16.4)
       if (!fit) {
         ctx.clearRect(0, 0, W, H)
         back.clearRect(0, 0, W, H)
@@ -2056,10 +2115,11 @@ const theatre = (() => {
     fumble() { fumbleAt = performance.now(); api.onSound?.('error') },
     skip() {
       if (!act || act.finished) return false
-      act.t0 = performance.now() - act.def.dur; act.cue = act.def.cues.length; act.fx = act.def.fx.length; parts = []
+      act.t0 = performance.now() - realDur(act.def); act.cue = act.def.cues.length; act.fx = act.def.fx.length; parts = []
       return true
     },
     playing: () => !!act && !act.finished,
+    night(on) { night = !!on; resetBackdrop() },
     clock(left, total, on) { clockLeft = left; clockTotal = total; clockOn = on },
     board(list) { rows = list; resetBackdrop() },
     _seek(ms) { held = ms; dirty = true },
@@ -2068,7 +2128,7 @@ const theatre = (() => {
   function play(def, color, done) {
     phase = 'act'; parts = []
     act = { def, color, t0: performance.now(), cue: 0, fx: 0, done, finished: false }
-    if (reducedMotion.matches) { act.t0 -= def.dur - 400; act.cue = def.cues.length; act.fx = def.fx.length }
+    if (reducedMotion.matches) { act.t0 -= realDur(def) - 400; act.cue = def.cues.length; act.fx = def.fx.length }
   }
   requestAnimationFrame(frame)
   return api

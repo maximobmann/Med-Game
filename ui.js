@@ -4,7 +4,7 @@ const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const points = n => n.toLocaleString('en-US')
 const modal = $('#modal')
 const input = $('#answer')
-const TIME = 25
+const TIME = 30
 const roundDate = new Date()
 const dateLabel = roundDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const day = Math.floor((Date.now() - Date.UTC(2026, 11, 13)) / 86400000)
@@ -352,6 +352,29 @@ function aura(t) {
       { transform: 'translate(-50%,-150%) scale(1)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-190%) scale(.95)', opacity: 0 }], { duration: 1500 + level * 120, easing: 'linear' })
 }
 
+function jackpot() {
+  if (reducedMotion.matches) return
+  const t = tiers.at(-1)
+  const add = (cls, html, frames, options) => {
+    const el = document.createElement('div')
+    el.className = 'fx ' + cls
+    el.style.cssText = '--c:' + t.color + ';--i:' + t.ink
+    el.innerHTML = html
+    stage.append(el)
+    el.animate(frames, { fill: 'both', ...options }).onfinish = () => el.remove()
+  }
+  add('sweep', '', [{ backgroundPosition: '120% 0', opacity: 0 }, { opacity: 1, offset: .15 }, { backgroundPosition: '-20% 0', opacity: 0 }], { duration: 1500, easing: 'ease-in-out' })
+  add('flash', '', [{ opacity: 0 }, { opacity: .8, offset: .1 }, { opacity: 0 }], { duration: 1100 })
+  add('banner', '<small>Top procedure</small><strong>Robotic surgery</strong><span>+' + t.points + '</span>',
+    [{ transform: 'translate(-50%,-50%) scale(.4) rotate(-4deg)', opacity: 0, easing: 'cubic-bezier(.2,1.5,.4,1)' },
+      { transform: 'translate(-50%,-50%) scale(1.06) rotate(-2deg)', opacity: 1, offset: .12 },
+      { transform: 'translate(-50%,-50%) scale(1) rotate(-2deg)', opacity: 1, offset: .2 },
+      { transform: 'translate(-50%,-50%) scale(1) rotate(-2deg)', opacity: 1, offset: .84 },
+      { transform: 'translate(-50%,-50%) scale(1.04) rotate(-2deg)', opacity: 0 }],
+    { duration: 2800, easing: 'linear' })
+}
+theatre.onCue = name => { if (name === 'jackpot') jackpot() }
+
 function finish(answer, status) {
   if (phase !== 'ask') return
   phase = 'operating'
@@ -411,16 +434,39 @@ $('#hint').onclick = () => {
   }
 }
 
+// Every accepted answer as chips in collapsible tiers, with a search box.
 function answerKey(q, mine) {
-  return '<div class="key">' + [...tiers].reverse().map(t => {
-    const names = q.answers.filter(a => a[0] === t.points).map(a => a[1])
-    return '<div class="row">' + badge(t) + '<p>' + names.map(n => n === mine ? '<mark>' + esc(n) + '</mark>' : esc(n)).join(', ') + '</p></div>'
-  }).join('') + '</div>'
+  const own = tiers.find(t => q.answers.some(a => a[1] === mine && a[0] === t.points))
+  return '<label class="find">' + icon('search') + '<input type="search" id="find" placeholder="Search ' + q.answers.length + ' answers" autocomplete="off" spellcheck="false"></label>' +
+    '<div class="key">' + [...tiers].reverse().map(t => {
+      const rows = q.answers.filter(a => a[0] === t.points)
+      return '<details class="tier" style="--c:' + t.color + ';--i:' + t.ink + '"' + (t === own || t === tiers.at(-1) ? ' open' : '') + '><summary>' + badge(t) +
+        '<span class="count">' + rows.length + '</span>' + icon('chevron') + '</summary><ul class="chips">' +
+        rows.map(([, label, ...more]) => '<li' + (label === mine ? ' class="mine"' : '') + ' data-k="' + esc([label, ...more].map(n => normalize(q, n)).join('|')) + '"' +
+          (more.length ? ' title="Also: ' + esc(more.join(', ')) + '"' : '') + '>' + esc(label) + '</li>').join('') + '</ul></details>'
+    }).join('') + '</div><p class="none small" hidden>No listed answer matches. Try fewer letters.</p>'
+}
+function bindKey(q) {
+  const box = $('#find'), sections = [...document.querySelectorAll('#body .tier')]
+  const defaults = sections.map(d => d.open)
+  box.oninput = () => {
+    const k = normalize(q, box.value)
+    let total = 0
+    sections.forEach((d, i) => {
+      let n = 0
+      for (const li of d.querySelectorAll('li')) { const hit = !k || li.dataset.k.includes(k); li.hidden = !hit; n += hit }
+      d.hidden = !!k && !n
+      d.open = k ? n > 0 : defaults[i]
+      d.querySelector('.count').textContent = k ? n + ' of ' + d.querySelectorAll('li').length : d.querySelectorAll('li').length
+      total += n
+    })
+    $('#body .none').hidden = total > 0
+  }
 }
 
 function reveal(i) {
   phase = 'reveal'
-  for (const el of stage.querySelectorAll('.aura')) el.remove()
+  for (const el of stage.querySelectorAll('.aura,.fx')) el.remove()
   const q = round[i], e = entries[i], t = e.answer?.tier
   const last = i === round.length - 1
   const rarest = q.answers.filter(a => a[0] === tiers.at(-1).points).map(a => a[1])
@@ -439,7 +485,7 @@ function reveal(i) {
     body = '<p>A common answer was <strong>' + esc(q.answers[0][1]) + '</strong>. The rarest: <strong>' + rarest.map(esc).join(' or ') + '</strong>.</p>'
   }
   const el = $('#reveal')
-  el.innerHTML = '<div class="head">' + head + '</div>' + body +
+  el.innerHTML = '<div class="head">' + head + '</div>' + rarity(t) + body +
     '<button id="answers">' + icon('list') + 'All ' + q.answers.length + ' accepted answers' + icon('chevron') + '</button>' +
     '<button class="primary" id="next">' + (last ? 'See results' : 'Next case') + icon('arrow') + '</button>'
   enter(el)
@@ -449,9 +495,21 @@ function reveal(i) {
   $('#next').focus({ preventScroll: true })
 }
 
+// How far up the six procedures this answer climbed.
+function rarity(t) {
+  const level = t ? tiers.indexOf(t) : -1, top = tiers.length - 1
+  const steps = top - level
+  const note = !t ? 'Any listed answer starts the climb' : steps === 0 ? 'Top of the ladder' : steps === 1 ? 'One step from the robot' : steps + ' steps from the robot'
+  return '<div class="rarity" role="img" aria-label="' + (t ? t.name + ', step ' + (level + 1) + ' of ' + tiers.length : 'No procedure') + '. ' + note + '">' +
+    '<div class="bars">' + tiers.map((x, k) => '<i class="' + (k === level ? 'you' : k < level ? 'past' : 'ahead') + (k === top ? ' robot' : '') +
+      '" style="--c:' + x.color + ';--k:' + k + ';--h:' + (40 + k * 12) + '%">' + (k === level ? '<b>You</b>' : '') + '<span>' + x.points + '</span></i>').join('') + '</div>' +
+    '<small>' + note + '</small></div>'
+}
+
 function showAnswers(i) {
   const q = round[i]
   dialog('Case ' + (i + 1) + ' · ' + q.name, '<p class="prompt">' + esc(q.prompt) + '</p>' + answerKey(q, entries[i].answer?.label))
+  bindKey(q)
 }
 
 function rankName() { return rankFor(career.points).rank.name }
@@ -541,6 +599,25 @@ function restart() {
 }
 $('#play').onclick = restart
 dots(); board()
+// Night shift: a dark theatre and interface. Follows the device until chosen.
+let nightShift = matchMedia('(prefers-color-scheme: dark)').matches
+try { const saved = localStorage.getItem('helix-night'); if (saved) nightShift = saved === '1' } catch {}
+function applyShift() {
+  root.dataset.shift = nightShift ? 'night' : 'day'
+  theatre.night(nightShift)
+  const b = $('#night')
+  b.setAttribute('aria-pressed', nightShift)
+  b.title = nightShift ? 'Day shift' : 'Night shift'
+  b.querySelector('use').setAttribute('href', nightShift ? '#sun' : '#moon')
+  $('meta[name=theme-color]').content = nightShift ? '#0b1428' : '#eff6f6'
+}
+$('#night').onclick = () => {
+  nightShift = !nightShift
+  try { localStorage.setItem('helix-night', nightShift ? '1' : '0') } catch {}
+  applyShift()
+}
+applyShift()
+
 theatre.start(round[0].art)
 theatre.idle()
 fitViewport()

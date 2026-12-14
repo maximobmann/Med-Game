@@ -644,6 +644,90 @@ textarea{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px soli
   .sheet .rank strong{font-size:14px}
   .sheet .career .small{font-size:11px}
 }
+
+/* Rarity meter on the answer card: six bars, one per procedure. */
+.rarity{display:flex;align-items:flex-end;gap:12px}
+.rarity .bars{flex:1;display:grid;grid-template-columns:repeat(6,1fr);align-items:end;gap:6px;height:64px;padding-top:18px}
+.rarity i{position:relative;height:var(--h);border-radius:7px 7px 4px 4px;background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 40%,transparent);transform-origin:bottom}
+.rarity i span{position:absolute;left:0;right:0;bottom:3px;text-align:center;font:800 11px var(--font);color:color-mix(in srgb,var(--c) 70%,var(--ink));font-style:normal}
+.rarity .past,.rarity .you{background:var(--shine);box-shadow:inset 0 1px 0 #fff6;animation:grow .45s cubic-bezier(.2,1.3,.4,1) calc(var(--k) * 70ms) both}
+.rarity .past span,.rarity .you span{color:var(--i)}
+.rarity .past{opacity:.72}
+.rarity .you{box-shadow:inset 0 1px 0 #fff8,0 0 0 2px #fff,0 0 0 4px var(--c),0 6px 18px color-mix(in srgb,var(--c) 60%,transparent)}
+.rarity .you b{position:absolute;left:50%;bottom:calc(100% + 5px);translate:-50%;font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px;background:var(--ink);color:var(--paper);white-space:nowrap;animation:grow .3s calc(var(--k) * 70ms + .3s) both}
+.rarity .robot.ahead{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 24%,transparent) 0 6px,transparent 6px 11px);box-shadow:inset 0 0 0 1.5px var(--c),0 0 14px color-mix(in srgb,var(--c) 45%,transparent);animation:beckon 1.8s ease-in-out infinite}
+.rarity small{flex:0 0 7.5em;font-size:13px;line-height:1.25;font-weight:650;color:var(--muted);text-wrap:balance}
+@keyframes grow{from{transform:scaleY(0);opacity:0}}
+@keyframes beckon{50%{box-shadow:inset 0 0 0 1.5px var(--c),0 0 22px color-mix(in srgb,var(--c) 75%,transparent)}}
+
+/* The accepted-answer browser */
+.find{position:sticky;top:-26px;z-index:1;display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border-radius:14px;background:var(--wash);border:2px solid var(--line);margin:-4px 0 2px}
+.find:focus-within{border-color:var(--teal)}
+.find svg{color:var(--muted)}
+.find input{flex:1;height:100%;font-size:16px;outline:none;min-width:0}
+.key{display:grid;gap:8px}
+.tier{border-radius:16px;background:color-mix(in srgb,var(--c) 7%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 24%,transparent)}
+.tier summary{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 12px;cursor:pointer;list-style:none;font-weight:700}
+.tier summary::-webkit-details-marker{display:none}
+.tier .count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tier summary svg{margin-left:auto;width:18px;height:18px;color:var(--muted);transition:rotate .2s}
+.tier[open] summary svg{rotate:90deg}
+.chips{list-style:none;margin:0;padding:0 12px 12px;display:flex;flex-wrap:wrap;gap:6px}
+.chips li{font-size:14px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--paper);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 45%,transparent)}
+.chips li[title]{cursor:help}
+.chips .mine{background:var(--shine);color:var(--i);box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--c)}
+.none{text-align:center}
+
+/* Robotic jackpot: a gold sweep, a flash and a banner during the slow-motion beat */
+.fx{position:absolute;inset:0;z-index:6;pointer-events:none}
+.fx.sweep{background:linear-gradient(105deg,transparent 35%,#fff3b066 44%,#ffd45acc 50%,#fff3b066 56%,transparent 65%) 0 0 / 300% 100% no-repeat;mix-blend-mode:screen}
+.fx.flash{background:radial-gradient(ellipse at 50% 45%,#ffe58f88,#ffc21f33 40%,transparent 70%)}
+.fx.banner{inset:auto;left:50%;top:42%;display:grid;justify-items:center;gap:2px;padding:14px 34px 16px;border-radius:22px;
+  background:linear-gradient(110deg,#ffe27a,#ffc21f 30%,#fff1a8 48%,#ffb300 62%,#ffd65c) 0 0 / 220% 100%;color:#2b1d00;text-align:center;white-space:nowrap;
+  box-shadow:inset 0 2px 0 #fff9,inset 0 -4px 0 #0002,0 0 0 4px #fff,0 0 0 7px #ffc21f,0 0 60px 16px #ffc21f88,0 18px 40px #0004;animation:gleam 1.2s linear infinite}
+.fx.banner small{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.fx.banner strong{font-size:clamp(28px,4.4cqw,54px);font-weight:900;letter-spacing:-.045em;line-height:1}
+.fx.banner span{font-size:20px;font-weight:850}
+@keyframes gleam{to{background-position:-220% 0}}
+
+/* Night shift: the same bright tier colours on a deep blue theatre. */
+:root[data-shift=night]{
+  --ink:#e6eefc;--muted:#9fb1cc;--line:#2a3b5e;--teal:#4fd6bd;--gold:#ffc21f;
+  --paper:#13203bf7;--wash:#1a2a4a;--shadow:0 24px 60px -18px #000a,0 3px 9px #0004;
+  color-scheme:dark;background:#0b1428}
+:root[data-shift=night] body{background:radial-gradient(ellipse at 27% 45%,#1c2f5a 0%,transparent 62%),linear-gradient(150deg,#101d3a,#060b18)}
+:root[data-shift=night] header{background:#0c1730b0;border-bottom-color:#ffffff12}
+:root[data-shift=night] .brand small{border-left-color:#ffffff26}
+:root[data-shift=night] .tools button:hover,:root[data-shift=night] #close:hover{background:#ffffff12}
+:root[data-shift=night] #score,:root[data-shift=night] .chip{background:#1a2a4a;box-shadow:0 2px 12px #0006}
+:root[data-shift=night] #dots span{background:#2b3c60}
+:root[data-shift=night] .lede{color:#b9c7dd}
+:root[data-shift=night] .primary{background:#16877a;box-shadow:0 4px 0 #0a4b43,0 0 24px #16877a55}
+:root[data-shift=night] .primary:hover{background:#1a9a8b}
+:root[data-shift=night] .input{background:#0e1830;border-color:#2c3e62}
+:root[data-shift=night] .input:focus-within{border-color:var(--teal);box-shadow:0 0 0 4px #4fd6bd22}
+:root[data-shift=night] #answer::placeholder{color:#7f92b0}
+:root[data-shift=night] #timer div,:root[data-shift=night] .bar{background:#24355a}
+:root[data-shift=night] #timer i{background:linear-gradient(90deg,#3fbf9a,#4fd6bd)}
+:root[data-shift=night] #error:not(:empty){color:#ff7a9a}
+:root[data-shift=night] #skip,:root[data-shift=night] #share{background:#1d2d4e}
+:root[data-shift=night] #skip:hover,:root[data-shift=night] #share:hover{background:#26395f}
+:root[data-shift=night] .switch span{background:#33456b}
+:root[data-shift=night] .medal.miss{--c:#2a3b5e;--i:#a9b9d2}
+:root[data-shift=night] .gain,:root[data-shift=night] .procedures b{color:color-mix(in srgb,var(--c,#8a9b98) 80%,#fff)}
+:root[data-shift=night] .rank b{color:#ffc95a}
+:root[data-shift=night] .badge.ghost{box-shadow:inset 0 0 0 1.5px #3a4d74}
+:root[data-shift=night] #results{background:#060c1ca8}
+:root[data-shift=night] dialog{background:#13203b;color:var(--ink)}
+:root[data-shift=night] dialog::backdrop{background:#020610b0}
+:root[data-shift=night] .comparison{border-color:#2c4a62;background:linear-gradient(160deg,#152a40,#142038)}
+:root[data-shift=night] .curve{filter:brightness(1.35) saturate(1.1)}
+:root[data-shift=night] .curve text{fill:#c8d6ec}
+:root[data-shift=night] #hint:hover,:root[data-shift=night] #answers:hover{background:#4fd6bd14}
+:root[data-shift=night] mark{background:#ffc21f40}
+:root[data-shift=night] .rarity .you b{background:#fff;color:#0b1428}
+:root[data-shift=night] .aura.pop{box-shadow:inset 0 2px 0 #fff7,inset 0 -3px 0 #0002,0 0 0 4px #0b1428,0 0 44px 10px color-mix(in srgb,var(--c) 75%,transparent),0 12px 28px #0006}
+#night[aria-pressed=true]{color:#ffd45a}
 </style>
 </head>
 <body>
@@ -662,6 +746,9 @@ textarea{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px soli
   <symbol id="contract" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5M9 20v-5H4"/></symbol>
   <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18M8 14h.2m3.8 0h.2m3.8 0h.2M8 17.5h.2m3.8 0h.2"/></symbol>
   <symbol id="list" viewBox="0 0 24 24"><path d="M10 6h11m-11 6h11m-11 6h11M3 5.5l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="operate" viewBox="0 0 24 24"><path d="M3 21 13.5 10.5M13.5 10.5c2.5-3 5-5.5 7.5-6.5-1 2.5-3.5 5-6.5 7.5z"/></symbol>
   <symbol id="tierAid" viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-40 12 12)"/><path d="M10.6 10.6h.01M13.4 13.4h.01M13.4 10.6h.01M10.6 13.4h.01"/></symbol>
@@ -677,6 +764,7 @@ textarea{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px soli
   <div id="score" aria-live="polite" hidden><strong>0</strong><span>pts</span></div>
   <div class="tools">
     <button id="rules" aria-label="How to play"><svg><use href="#help"/></svg><span>How to play</span></button>
+    <button id="night" class="icon" aria-label="Night shift" aria-pressed="false" title="Night shift"><svg><use href="#moon"/></svg></button>
     <button id="audio" class="icon" aria-label="Sound" aria-pressed="false" title="Turn sound on"><svg><use href="#muted"/></svg></button>
     <button id="fullscreen" class="icon" aria-label="Enter full screen" title="Enter full screen" hidden><svg><use href="#expand"/></svg></button>
   </div>
@@ -691,7 +779,7 @@ textarea{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px soli
       <h1 id="prompt"></h1>
     </section>
     <section id="dock">
-      <div id="timer" role="timer" aria-label="Time left"><div><i></i></div><span>25s</span></div>
+      <div id="timer" role="timer" aria-label="Time left"><div><i></i></div><span>30s</span></div>
       <form>
         <div class="input">
           <input id="answer" aria-labelledby="prompt" aria-describedby="error" placeholder="Type your answer…" maxlength="90" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
@@ -715,7 +803,7 @@ textarea{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px soli
     </div>
     <ol class="procedures" id="procedures" aria-label="Procedures and points"></ol>
     <div class="career" id="career"></div>
-    <label class="switch"><input type="checkbox" role="switch" id="relaxed"><span></span>Relaxed mode<small id="pace">25s per case</small></label>
+    <label class="switch"><input type="checkbox" role="switch" id="relaxed"><span></span>Relaxed mode<small id="pace">30s per case</small></label>
     <button class="primary big" id="play">Scrub in<svg><use href="#arrow"/></svg></button>
   </section>
   <section id="results" class="panel" hidden>
@@ -2620,7 +2708,15 @@ const theatre = (() => {
   const SITE_OF = { skull: 'head', brain: 'head', pituitary: 'head', capsule: 'chest', molecule: 'abdomen', citrus: 'abdomen', wrist: 'arm' }
 
   let site = SITES.abdomen, film = 'pelvis', phase = 'idle'
-  let act = null, held = null, fumbleAt = -1e9, now = 0
+  let act = null, held = null, fumbleAt = -1e9, now = 0, actT = 0, night = false
+  // Real time to animation time. An act may name a stretch to play in slow motion.
+  function warp(def, e) {
+    const s = def.slow
+    if (!s) return Math.min(def.dur, e)
+    const [a, b, f] = s, stretch = (b - a) / f
+    return Math.min(def.dur, e < a ? e : e < a + stretch ? a + (e - a) * f : b + e - a - stretch)
+  }
+  const realDur = def => def.dur + (def.slow ? (def.slow[1] - def.slow[0]) * (1 / def.slow[2] - 1) : 0)
   let rows = [], clockLeft = 25, clockTotal = 25, clockOn = false
   let parts = [], S = null
   const lampHome = [6.12, 8, 2.92], lampAim = [...lampHome], lampHead = [6.16, 9.01, 6.9]
@@ -2794,8 +2890,8 @@ const theatre = (() => {
       },
     },
     { // Robotic: lights down, the robot descends, lasers and a gold suture, then applause
-      dur: 7200, zoom: 1.42, label: 'ROBOTIC', orbit: [2000, 6200],
-      cues: [[0, 'whoosh'], [600, 'servo'], [2000, 'servo'], [3000, 'laser'], [4150, 'zip'], [5250, 'chime'], [5800, 'servo'], [5950, 'cheer']],
+      dur: 7200, zoom: 1.42, label: 'ROBOTIC', orbit: [2000, 6200], slow: [4950, 5700, .3],
+      cues: [[0, 'whoosh'], [600, 'servo'], [2000, 'servo'], [3000, 'laser'], [4150, 'zip'], [4950, 'jackpot'], [5250, 'chime'], [5800, 'servo'], [5950, 'cheer']],
       fx: [[3900, () => burst('spark', at(0, 0, .1), 18, { speed: 1.1, size: .7, colors: ['#fff3c4', '#f6b72a', '#ff8a6b'] })],
         [5250, () => burst('star', at(0, 0, .3), 8, { speed: .7, size: 1.2, color: '#f6b72a', up: .6 })],
         [5950, () => confetti()]],
@@ -3845,13 +3941,14 @@ const theatre = (() => {
       pts.push(P(target[0] + Math.cos(a) * 1.05, target[1] + Math.sin(a) * 1.05, target[2]))
     }
     ctx.save(); ctx.globalCompositeOperation = 'lighter'
+    const boost = 1 + (night ? 1.7 : 0) + (1 - S.light) * 2
     const hs = Pv(head), ts = Pv(target)
     const g = ctx.createLinearGradient(hs[0], hs[1], ts[0], ts[1])
-    g.addColorStop(0, 'rgba(255,248,225,' + .066 * lampPower + ')'); g.addColorStop(1, 'rgba(255,248,225,' + .02 * lampPower + ')')
+    g.addColorStop(0, 'rgba(255,248,225,' + .066 * lampPower * boost + ')'); g.addColorStop(1, 'rgba(255,248,225,' + .02 * lampPower * boost + ')')
     path(convex(pts)); ctx.fillStyle = g; ctx.fill()
     mapTo(target, [1.25, 0, 0], [0, 1.25, 0], q => {
       const gr = q.createRadialGradient(0, 0, 0, 0, 0, 1)
-      gr.addColorStop(0, 'rgba(255,246,214,' + .144 * lampPower + ')'); gr.addColorStop(1, 'rgba(255,246,214,0)')
+      gr.addColorStop(0, 'rgba(255,246,214,' + Math.min(.6, .144 * lampPower * boost) + ')'); gr.addColorStop(1, 'rgba(255,246,214,0)')
       q.fillStyle = gr; disc(q, 0, 0, 1); q.fill()
     })
     ctx.restore()
@@ -4162,12 +4259,22 @@ const theatre = (() => {
     S = fresh()
     let t = 0
     if (act) {
-      t = held ?? Math.min(act.def.dur, now - act.t0)
+      t = held ?? warp(act.def, now - act.t0)
+      actT = t
       if (held == null) {
-        while (act.cue < act.def.cues.length && act.def.cues[act.cue][0] <= t) api.onSound?.(act.def.cues[act.cue++][1])
+        while (act.cue < act.def.cues.length && act.def.cues[act.cue][0] <= t) {
+          const cue = act.def.cues[act.cue++][1]
+          api.onSound?.(cue); api.onCue?.(cue)
+        }
         while (act.fx < act.def.fx.length && act.def.fx[act.fx][0] <= t) act.def.fx[act.fx++][1]()
       }
       act.def.pose(t, S)
+      // During any procedure the room dims and the lamp pools on the table in the tier colour.
+      if (ACTS.includes(act.def)) {
+        const env = smooth(span(t, 0, 450)) * (1 - smooth(span(t, act.def.dur - 650, act.def.dur)))
+        S.light = Math.min(S.light, 1 - .36 * env)
+        S.tint = act.color; S.tintK = env
+      }
       S.monitor.label = act.def.label; S.monitor.color = act.color
       if (S.monitor.alarm || S.monitor.referred) S.monitor.label = null
       if (t >= act.def.dur && !act.finished && held == null) {
@@ -4182,7 +4289,7 @@ const theatre = (() => {
       S.tray = .06 * (1 - f)
       S.nurse.face += Math.sin(f * PI * 6) * .5 * (1 - f)
     }
-    if (!act && phase === 'ask') idleMotion(S)
+    if (!act && (phase === 'ask' || phase === 'idle')) idleMotion(S)
     stepParts(held == null ? dt : 0)
     // camera
     const orbit = act?.def.orbit
@@ -4212,7 +4319,7 @@ const theatre = (() => {
   // or cheering spectators. Keep the room sharp without repainting it at 60Hz.
   function drawBackdrop() {
     const date = Math.floor(Date.now() / 1000)
-    const key = [date, film, phase === 'idle', cam.yaw, cam.s.toFixed(2),
+    const key = [date, film, phase === 'idle', night, cam.yaw, cam.s.toFixed(2),
       ...P(8, 8, 0).map(v => v.toFixed(1)), S.cheer ? now : 0].join()
     if (key === backdropKey) return
     backdropKey = key
@@ -4220,13 +4327,42 @@ const theatre = (() => {
     back.clearRect(0, 0, W, H)
     drawFloor()
     drawWalls()
+    if (night) nightfall(back)
+  }
+  // Night shift: deepen everything already drawn, then let screens and the lamp glow.
+  function nightfall(g) {
+    g.save(); g.globalCompositeOperation = 'source-atop'
+    g.fillStyle = 'rgba(9,17,46,.52)'; g.fillRect(0, 0, W, H)
+    g.restore()
+    if (g !== ctx) return
+    g.save(); g.globalCompositeOperation = 'lighter'
+    for (const [p, r, c] of GLOWS) {
+      const s = Pv(p), R = r * cam.s, gr = g.createRadialGradient(s[0], s[1], 0, s[0], s[1], R)
+      gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)')
+      g.fillStyle = gr; g.fillRect(s[0] - R, s[1] - R, 2 * R, 2 * R)
+    }
+    g.restore()
+  }
+  const GLOWS = [[[2.35, 9.4, 1.9], 1.1, 'rgba(90,200,255,.16)'], [[8, 8, 2.4], 3.2, 'rgba(120,170,255,.07)']]
+  function vignette() {
+    const x = cam.cx * W, y = cam.cy * H, r = Math.hypot(W, H) * .62
+    const g = ctx.createRadialGradient(x, y, r * .45, x, y, r)
+    g.addColorStop(0, 'rgba(10,30,40,0)'); g.addColorStop(1, night ? 'rgba(2,6,20,.55)' : 'rgba(17,47,52,.17)')
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
   }
   function idleMotion(S) {
     const q = now / 1000
     const n = S.nurse
     hold(n, 'rh', add(TRAY, [-.3 + .35 * Math.sin(q * .9), -.2, 0]), .75 + .25 * Math.sin(q * 1.3))
     hold(S.anaes, 'rh', [2.62, 8.5, 2.3 + .05 * breath()], .9)
-    const low = clockOn && clockLeft < 7
+    // The team at ease: the surgeon leans in to talk, the assistant thinks it over.
+    const s = S.surgeon, a = S.assistant
+    s.lean = .12 + .1 * Math.sin(q * .6)
+    const think = Math.max(0, Math.sin(q * .42)) ** 2
+    hold(a, 'rh', [a.x + Math.cos(a.face) * .32, a.y + Math.sin(a.face) * .32, 3.75], think * .9)
+    const point = Math.max(0, Math.sin(q * .31 + 2)) ** 3
+    hold(s, 'lh', add(site.p, [-.4 * Math.cos(s.face), -.4 * Math.sin(s.face), .55]), point * .8)
+    const low = phase === 'ask' && clockOn && clockLeft < 7
     if (low) S.surgeon.bob = Math.abs(Math.sin(q * 9)) * .03
   }
   function render() {
@@ -4246,6 +4382,7 @@ const theatre = (() => {
     for (const s of shadows) s()
     ctx.restore()
     for (const it of ordered()) it.draw()
+    if (night) nightfall(ctx)
     lampLight()
     if (S.light < 1) {
       const c = Pv(site.p), r = 3.2 * cam.s
@@ -4253,10 +4390,19 @@ const theatre = (() => {
       g.addColorStop(0, 'rgba(6,16,24,0)'); g.addColorStop(1, 'rgba(6,16,24,' + (1 - S.light) * 1.2 + ')')
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
     }
+    if (S.tintK > 0) {
+      // A pool of coloured light on the operating site
+      const c = Pv(site.p), r = 1.5 * cam.s
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'
+      const g = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], r)
+      g.addColorStop(0, tone(S.tint, 1, .2 * S.tintK)); g.addColorStop(.55, tone(S.tint, 1, .08 * S.tintK)); g.addColorStop(1, tone(S.tint, 1, 0))
+      ctx.fillStyle = g; ctx.fillRect(c[0] - r, c[1] - r, 2 * r, 2 * r); ctx.restore()
+    }
+    vignette()
     lasers()
     drawParts()
-    if (S.pip > 0) endoscope(S.pip, act ? (held ?? now - act.t0) : 0)
-    if (S.iris > 0) eyepiece(S.iris, act ? (held ?? now - act.t0) : 0)
+    if (S.pip > 0) endoscope(S.pip, act ? actT : 0)
+    if (S.iris > 0) eyepiece(S.iris, act ? actT : 0)
   }
   function frame(ts) {
     requestAnimationFrame(frame)
@@ -4292,7 +4438,8 @@ const theatre = (() => {
       free = rect
       fit = rect.phase === 'operating'
         ? Math.min(rect.width / 12, rect.height / 10)
-        : Math.min(rect.width / 24.7, rect.height / 19.5)
+        : rect.phase === 'ask' ? Math.min(rect.width / 19, rect.height / 14.8)
+        : Math.min(rect.width / 21, rect.height / 16.4)
       if (!fit) {
         ctx.clearRect(0, 0, W, H)
         back.clearRect(0, 0, W, H)
@@ -4309,10 +4456,11 @@ const theatre = (() => {
     fumble() { fumbleAt = performance.now(); api.onSound?.('error') },
     skip() {
       if (!act || act.finished) return false
-      act.t0 = performance.now() - act.def.dur; act.cue = act.def.cues.length; act.fx = act.def.fx.length; parts = []
+      act.t0 = performance.now() - realDur(act.def); act.cue = act.def.cues.length; act.fx = act.def.fx.length; parts = []
       return true
     },
     playing: () => !!act && !act.finished,
+    night(on) { night = !!on; resetBackdrop() },
     clock(left, total, on) { clockLeft = left; clockTotal = total; clockOn = on },
     board(list) { rows = list; resetBackdrop() },
     _seek(ms) { held = ms; dirty = true },
@@ -4321,7 +4469,7 @@ const theatre = (() => {
   function play(def, color, done) {
     phase = 'act'; parts = []
     act = { def, color, t0: performance.now(), cue: 0, fx: 0, done, finished: false }
-    if (reducedMotion.matches) { act.t0 -= def.dur - 400; act.cue = def.cues.length; act.fx = def.fx.length }
+    if (reducedMotion.matches) { act.t0 -= realDur(def) - 400; act.cue = def.cues.length; act.fx = def.fx.length }
   }
   requestAnimationFrame(frame)
   return api
@@ -4333,7 +4481,7 @@ const esc = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const points = n => n.toLocaleString('en-US')
 const modal = $('#modal')
 const input = $('#answer')
-const TIME = 25
+const TIME = 30
 const roundDate = new Date()
 const dateLabel = roundDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const day = Math.floor((Date.now() - Date.UTC(2026, 11, 13)) / 86400000)
@@ -4681,6 +4829,29 @@ function aura(t) {
       { transform: 'translate(-50%,-150%) scale(1)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-190%) scale(.95)', opacity: 0 }], { duration: 1500 + level * 120, easing: 'linear' })
 }
 
+function jackpot() {
+  if (reducedMotion.matches) return
+  const t = tiers.at(-1)
+  const add = (cls, html, frames, options) => {
+    const el = document.createElement('div')
+    el.className = 'fx ' + cls
+    el.style.cssText = '--c:' + t.color + ';--i:' + t.ink
+    el.innerHTML = html
+    stage.append(el)
+    el.animate(frames, { fill: 'both', ...options }).onfinish = () => el.remove()
+  }
+  add('sweep', '', [{ backgroundPosition: '120% 0', opacity: 0 }, { opacity: 1, offset: .15 }, { backgroundPosition: '-20% 0', opacity: 0 }], { duration: 1500, easing: 'ease-in-out' })
+  add('flash', '', [{ opacity: 0 }, { opacity: .8, offset: .1 }, { opacity: 0 }], { duration: 1100 })
+  add('banner', '<small>Top procedure</small><strong>Robotic surgery</strong><span>+' + t.points + '</span>',
+    [{ transform: 'translate(-50%,-50%) scale(.4) rotate(-4deg)', opacity: 0, easing: 'cubic-bezier(.2,1.5,.4,1)' },
+      { transform: 'translate(-50%,-50%) scale(1.06) rotate(-2deg)', opacity: 1, offset: .12 },
+      { transform: 'translate(-50%,-50%) scale(1) rotate(-2deg)', opacity: 1, offset: .2 },
+      { transform: 'translate(-50%,-50%) scale(1) rotate(-2deg)', opacity: 1, offset: .84 },
+      { transform: 'translate(-50%,-50%) scale(1.04) rotate(-2deg)', opacity: 0 }],
+    { duration: 2800, easing: 'linear' })
+}
+theatre.onCue = name => { if (name === 'jackpot') jackpot() }
+
 function finish(answer, status) {
   if (phase !== 'ask') return
   phase = 'operating'
@@ -4740,16 +4911,39 @@ $('#hint').onclick = () => {
   }
 }
 
+// Every accepted answer as chips in collapsible tiers, with a search box.
 function answerKey(q, mine) {
-  return '<div class="key">' + [...tiers].reverse().map(t => {
-    const names = q.answers.filter(a => a[0] === t.points).map(a => a[1])
-    return '<div class="row">' + badge(t) + '<p>' + names.map(n => n === mine ? '<mark>' + esc(n) + '</mark>' : esc(n)).join(', ') + '</p></div>'
-  }).join('') + '</div>'
+  const own = tiers.find(t => q.answers.some(a => a[1] === mine && a[0] === t.points))
+  return '<label class="find">' + icon('search') + '<input type="search" id="find" placeholder="Search ' + q.answers.length + ' answers" autocomplete="off" spellcheck="false"></label>' +
+    '<div class="key">' + [...tiers].reverse().map(t => {
+      const rows = q.answers.filter(a => a[0] === t.points)
+      return '<details class="tier" style="--c:' + t.color + ';--i:' + t.ink + '"' + (t === own || t === tiers.at(-1) ? ' open' : '') + '><summary>' + badge(t) +
+        '<span class="count">' + rows.length + '</span>' + icon('chevron') + '</summary><ul class="chips">' +
+        rows.map(([, label, ...more]) => '<li' + (label === mine ? ' class="mine"' : '') + ' data-k="' + esc([label, ...more].map(n => normalize(q, n)).join('|')) + '"' +
+          (more.length ? ' title="Also: ' + esc(more.join(', ')) + '"' : '') + '>' + esc(label) + '</li>').join('') + '</ul></details>'
+    }).join('') + '</div><p class="none small" hidden>No listed answer matches. Try fewer letters.</p>'
+}
+function bindKey(q) {
+  const box = $('#find'), sections = [...document.querySelectorAll('#body .tier')]
+  const defaults = sections.map(d => d.open)
+  box.oninput = () => {
+    const k = normalize(q, box.value)
+    let total = 0
+    sections.forEach((d, i) => {
+      let n = 0
+      for (const li of d.querySelectorAll('li')) { const hit = !k || li.dataset.k.includes(k); li.hidden = !hit; n += hit }
+      d.hidden = !!k && !n
+      d.open = k ? n > 0 : defaults[i]
+      d.querySelector('.count').textContent = k ? n + ' of ' + d.querySelectorAll('li').length : d.querySelectorAll('li').length
+      total += n
+    })
+    $('#body .none').hidden = total > 0
+  }
 }
 
 function reveal(i) {
   phase = 'reveal'
-  for (const el of stage.querySelectorAll('.aura')) el.remove()
+  for (const el of stage.querySelectorAll('.aura,.fx')) el.remove()
   const q = round[i], e = entries[i], t = e.answer?.tier
   const last = i === round.length - 1
   const rarest = q.answers.filter(a => a[0] === tiers.at(-1).points).map(a => a[1])
@@ -4768,7 +4962,7 @@ function reveal(i) {
     body = '<p>A common answer was <strong>' + esc(q.answers[0][1]) + '</strong>. The rarest: <strong>' + rarest.map(esc).join(' or ') + '</strong>.</p>'
   }
   const el = $('#reveal')
-  el.innerHTML = '<div class="head">' + head + '</div>' + body +
+  el.innerHTML = '<div class="head">' + head + '</div>' + rarity(t) + body +
     '<button id="answers">' + icon('list') + 'All ' + q.answers.length + ' accepted answers' + icon('chevron') + '</button>' +
     '<button class="primary" id="next">' + (last ? 'See results' : 'Next case') + icon('arrow') + '</button>'
   enter(el)
@@ -4778,9 +4972,21 @@ function reveal(i) {
   $('#next').focus({ preventScroll: true })
 }
 
+// How far up the six procedures this answer climbed.
+function rarity(t) {
+  const level = t ? tiers.indexOf(t) : -1, top = tiers.length - 1
+  const steps = top - level
+  const note = !t ? 'Any listed answer starts the climb' : steps === 0 ? 'Top of the ladder' : steps === 1 ? 'One step from the robot' : steps + ' steps from the robot'
+  return '<div class="rarity" role="img" aria-label="' + (t ? t.name + ', step ' + (level + 1) + ' of ' + tiers.length : 'No procedure') + '. ' + note + '">' +
+    '<div class="bars">' + tiers.map((x, k) => '<i class="' + (k === level ? 'you' : k < level ? 'past' : 'ahead') + (k === top ? ' robot' : '') +
+      '" style="--c:' + x.color + ';--k:' + k + ';--h:' + (40 + k * 12) + '%">' + (k === level ? '<b>You</b>' : '') + '<span>' + x.points + '</span></i>').join('') + '</div>' +
+    '<small>' + note + '</small></div>'
+}
+
 function showAnswers(i) {
   const q = round[i]
   dialog('Case ' + (i + 1) + ' · ' + q.name, '<p class="prompt">' + esc(q.prompt) + '</p>' + answerKey(q, entries[i].answer?.label))
+  bindKey(q)
 }
 
 function rankName() { return rankFor(career.points).rank.name }
@@ -4870,6 +5076,25 @@ function restart() {
 }
 $('#play').onclick = restart
 dots(); board()
+// Night shift: a dark theatre and interface. Follows the device until chosen.
+let nightShift = matchMedia('(prefers-color-scheme: dark)').matches
+try { const saved = localStorage.getItem('helix-night'); if (saved) nightShift = saved === '1' } catch {}
+function applyShift() {
+  root.dataset.shift = nightShift ? 'night' : 'day'
+  theatre.night(nightShift)
+  const b = $('#night')
+  b.setAttribute('aria-pressed', nightShift)
+  b.title = nightShift ? 'Day shift' : 'Night shift'
+  b.querySelector('use').setAttribute('href', nightShift ? '#sun' : '#moon')
+  $('meta[name=theme-color]').content = nightShift ? '#0b1428' : '#eff6f6'
+}
+$('#night').onclick = () => {
+  nightShift = !nightShift
+  try { localStorage.setItem('helix-night', nightShift ? '1' : '0') } catch {}
+  applyShift()
+}
+applyShift()
+
 theatre.start(round[0].art)
 theatre.idle()
 fitViewport()

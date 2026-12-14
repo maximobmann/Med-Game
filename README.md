@@ -2,7 +2,7 @@
 
 [Download the offline game](https://github.com/maximobmann/Med-Game/raw/refs/heads/codex/operating-theatre/previews/Helix.html) and open the saved HTML file in a modern browser. The game includes its own artwork, scripts and font.
 
-Answer seven open-ended medical trivia questions each day. You have 25 seconds per case, or you can turn on **Relaxed mode** to play without the timer. Try a familiar word first. A less obvious answer can unlock a more elaborate procedure.
+Answer seven open-ended medical trivia questions each day. You have 30 seconds per case, or you can turn on **Relaxed mode** to play without the timer. Try a familiar word first. A less obvious answer can unlock a more elaborate procedure.
 
 ![The operating theatre and start screen](previews/desktop.png)
 
@@ -21,9 +21,11 @@ The 21 prompts cover topics including anatomy, infections, chronic illnesses, co
 
 Autocorrect forgives typos, swapped letters, plurals, British and American spellings, sound-alike spellings such as *numonia*, and filler words such as *disease* or *the*. A two-letter correction must keep the first letter, so a typo cannot turn into a different real answer. When a typo sits between two answers, the game offers both instead of guessing. The answer card says when an answer was autocorrected.
 
-A correct answer sends out a ring of light, sparks and a points badge in the tier's colour. Rarer tiers get a bigger burst, and the robot gets every colour.
+A correct answer sends out a ring of light, sparks and a points badge in the tier's colour. Rarer tiers get a bigger burst, and the robot gets every colour. During any procedure the room dims and the lamp pools on the table in the tier colour. A robotic answer adds a slow-motion beat with a gold sweep and a banner.
 
-**Hint** pauses the clock and can suggest an easy answer. **Refer** moves on. Tap the theatre to skip an animation. After each case, you can review all the listed answers. If time runs out, the patient stirs, the anaesthetist lifts away the mask and the patient props up, still groggy, for a sleepy wave.
+The moon button switches to **Night shift**, a dark theatre and interface with the same tier colours. It follows the device's dark mode until you choose.
+
+**Hint** pauses the clock and can suggest an easy answer. **Refer** moves on. Tap the theatre to skip an animation. After each case, a rarity meter shows which of the six procedures your answer reached and how many steps it was from the robot. You can browse every accepted answer by tier, with a search box. If time runs out, the patient stirs, the anaesthetist lifts away the mask and the patient props up, still groggy, for a sleepy wave.
 
 ## Career and scores
 

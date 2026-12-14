@@ -541,3 +541,87 @@ textarea{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px soli
   .sheet .rank strong{font-size:14px}
   .sheet .career .small{font-size:11px}
 }
+
+/* Rarity meter on the answer card: six bars, one per procedure. */
+.rarity{display:flex;align-items:flex-end;gap:12px}
+.rarity .bars{flex:1;display:grid;grid-template-columns:repeat(6,1fr);align-items:end;gap:6px;height:64px;padding-top:18px}
+.rarity i{position:relative;height:var(--h);border-radius:7px 7px 4px 4px;background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 40%,transparent);transform-origin:bottom}
+.rarity i span{position:absolute;left:0;right:0;bottom:3px;text-align:center;font:800 11px var(--font);color:color-mix(in srgb,var(--c) 70%,var(--ink));font-style:normal}
+.rarity .past,.rarity .you{background:var(--shine);box-shadow:inset 0 1px 0 #fff6;animation:grow .45s cubic-bezier(.2,1.3,.4,1) calc(var(--k) * 70ms) both}
+.rarity .past span,.rarity .you span{color:var(--i)}
+.rarity .past{opacity:.72}
+.rarity .you{box-shadow:inset 0 1px 0 #fff8,0 0 0 2px #fff,0 0 0 4px var(--c),0 6px 18px color-mix(in srgb,var(--c) 60%,transparent)}
+.rarity .you b{position:absolute;left:50%;bottom:calc(100% + 5px);translate:-50%;font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px;background:var(--ink);color:var(--paper);white-space:nowrap;animation:grow .3s calc(var(--k) * 70ms + .3s) both}
+.rarity .robot.ahead{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 24%,transparent) 0 6px,transparent 6px 11px);box-shadow:inset 0 0 0 1.5px var(--c),0 0 14px color-mix(in srgb,var(--c) 45%,transparent);animation:beckon 1.8s ease-in-out infinite}
+.rarity small{flex:0 0 7.5em;font-size:13px;line-height:1.25;font-weight:650;color:var(--muted);text-wrap:balance}
+@keyframes grow{from{transform:scaleY(0);opacity:0}}
+@keyframes beckon{50%{box-shadow:inset 0 0 0 1.5px var(--c),0 0 22px color-mix(in srgb,var(--c) 75%,transparent)}}
+
+/* The accepted-answer browser */
+.find{position:sticky;top:-26px;z-index:1;display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border-radius:14px;background:var(--wash);border:2px solid var(--line);margin:-4px 0 2px}
+.find:focus-within{border-color:var(--teal)}
+.find svg{color:var(--muted)}
+.find input{flex:1;height:100%;font-size:16px;outline:none;min-width:0}
+.key{display:grid;gap:8px}
+.tier{border-radius:16px;background:color-mix(in srgb,var(--c) 7%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 24%,transparent)}
+.tier summary{display:flex;align-items:center;gap:8px;min-height:46px;padding:0 12px;cursor:pointer;list-style:none;font-weight:700}
+.tier summary::-webkit-details-marker{display:none}
+.tier .count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tier summary svg{margin-left:auto;width:18px;height:18px;color:var(--muted);transition:rotate .2s}
+.tier[open] summary svg{rotate:90deg}
+.chips{list-style:none;margin:0;padding:0 12px 12px;display:flex;flex-wrap:wrap;gap:6px}
+.chips li{font-size:14px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--paper);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 45%,transparent)}
+.chips li[title]{cursor:help}
+.chips .mine{background:var(--shine);color:var(--i);box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--c)}
+.none{text-align:center}
+
+/* Robotic jackpot: a gold sweep, a flash and a banner during the slow-motion beat */
+.fx{position:absolute;inset:0;z-index:6;pointer-events:none}
+.fx.sweep{background:linear-gradient(105deg,transparent 35%,#fff3b066 44%,#ffd45acc 50%,#fff3b066 56%,transparent 65%) 0 0 / 300% 100% no-repeat;mix-blend-mode:screen}
+.fx.flash{background:radial-gradient(ellipse at 50% 45%,#ffe58f88,#ffc21f33 40%,transparent 70%)}
+.fx.banner{inset:auto;left:50%;top:42%;display:grid;justify-items:center;gap:2px;padding:14px 34px 16px;border-radius:22px;
+  background:linear-gradient(110deg,#ffe27a,#ffc21f 30%,#fff1a8 48%,#ffb300 62%,#ffd65c) 0 0 / 220% 100%;color:#2b1d00;text-align:center;white-space:nowrap;
+  box-shadow:inset 0 2px 0 #fff9,inset 0 -4px 0 #0002,0 0 0 4px #fff,0 0 0 7px #ffc21f,0 0 60px 16px #ffc21f88,0 18px 40px #0004;animation:gleam 1.2s linear infinite}
+.fx.banner small{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.fx.banner strong{font-size:clamp(28px,4.4cqw,54px);font-weight:900;letter-spacing:-.045em;line-height:1}
+.fx.banner span{font-size:20px;font-weight:850}
+@keyframes gleam{to{background-position:-220% 0}}
+
+/* Night shift: the same bright tier colours on a deep blue theatre. */
+:root[data-shift=night]{
+  --ink:#e6eefc;--muted:#9fb1cc;--line:#2a3b5e;--teal:#4fd6bd;--gold:#ffc21f;
+  --paper:#13203bf7;--wash:#1a2a4a;--shadow:0 24px 60px -18px #000a,0 3px 9px #0004;
+  color-scheme:dark;background:#0b1428}
+:root[data-shift=night] body{background:radial-gradient(ellipse at 27% 45%,#1c2f5a 0%,transparent 62%),linear-gradient(150deg,#101d3a,#060b18)}
+:root[data-shift=night] header{background:#0c1730b0;border-bottom-color:#ffffff12}
+:root[data-shift=night] .brand small{border-left-color:#ffffff26}
+:root[data-shift=night] .tools button:hover,:root[data-shift=night] #close:hover{background:#ffffff12}
+:root[data-shift=night] #score,:root[data-shift=night] .chip{background:#1a2a4a;box-shadow:0 2px 12px #0006}
+:root[data-shift=night] #dots span{background:#2b3c60}
+:root[data-shift=night] .lede{color:#b9c7dd}
+:root[data-shift=night] .primary{background:#16877a;box-shadow:0 4px 0 #0a4b43,0 0 24px #16877a55}
+:root[data-shift=night] .primary:hover{background:#1a9a8b}
+:root[data-shift=night] .input{background:#0e1830;border-color:#2c3e62}
+:root[data-shift=night] .input:focus-within{border-color:var(--teal);box-shadow:0 0 0 4px #4fd6bd22}
+:root[data-shift=night] #answer::placeholder{color:#7f92b0}
+:root[data-shift=night] #timer div,:root[data-shift=night] .bar{background:#24355a}
+:root[data-shift=night] #timer i{background:linear-gradient(90deg,#3fbf9a,#4fd6bd)}
+:root[data-shift=night] #error:not(:empty){color:#ff7a9a}
+:root[data-shift=night] #skip,:root[data-shift=night] #share{background:#1d2d4e}
+:root[data-shift=night] #skip:hover,:root[data-shift=night] #share:hover{background:#26395f}
+:root[data-shift=night] .switch span{background:#33456b}
+:root[data-shift=night] .medal.miss{--c:#2a3b5e;--i:#a9b9d2}
+:root[data-shift=night] .gain,:root[data-shift=night] .procedures b{color:color-mix(in srgb,var(--c,#8a9b98) 80%,#fff)}
+:root[data-shift=night] .rank b{color:#ffc95a}
+:root[data-shift=night] .badge.ghost{box-shadow:inset 0 0 0 1.5px #3a4d74}
+:root[data-shift=night] #results{background:#060c1ca8}
+:root[data-shift=night] dialog{background:#13203b;color:var(--ink)}
+:root[data-shift=night] dialog::backdrop{background:#020610b0}
+:root[data-shift=night] .comparison{border-color:#2c4a62;background:linear-gradient(160deg,#152a40,#142038)}
+:root[data-shift=night] .curve{filter:brightness(1.35) saturate(1.1)}
+:root[data-shift=night] .curve text{fill:#c8d6ec}
+:root[data-shift=night] #hint:hover,:root[data-shift=night] #answers:hover{background:#4fd6bd14}
+:root[data-shift=night] mark{background:#ffc21f40}
+:root[data-shift=night] .rarity .you b{background:#fff;color:#0b1428}
+:root[data-shift=night] .aura.pop{box-shadow:inset 0 2px 0 #fff7,inset 0 -3px 0 #0002,0 0 0 4px #0b1428,0 0 44px 10px color-mix(in srgb,var(--c) 75%,transparent),0 12px 28px #0006}
+#night[aria-pressed=true]{color:#ffd45a}
