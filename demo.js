@@ -1,18 +1,33 @@
 // Each row is one distinct answer [points, display name, ...accepted aliases].
 // The author chooses the score once per answer, independent of response volume.
-// Each tier is a layer of the body. Rarer answers send the cell deeper.
+// Each tier is a procedure. Rarer answers earn a finer operation and a faster recovery.
 const tiers = [
-  { name: 'Skin',        points: 10,  color: '#f08a64', ink: '#3d1406', note: 'The answers most people think of first.' },
-  { name: 'Tissue',      points: 25,  color: '#d9466c', ink: '#ffffff', note: 'Familiar, but a step past the obvious.' },
-  { name: 'Bloodstream', points: 50,  color: '#b3163b', ink: '#ffffff', note: 'Less common answers that take real recall.' },
-  { name: 'Cell',        points: 75,  color: '#7c4dea', ink: '#ffffff', note: 'Specialist knowledge.' },
-  { name: 'Nucleus',     points: 100, color: '#2f62e0', ink: '#ffffff', note: 'Unusual details few players reach.' },
-  { name: 'Helix',       points: 150, color: '#f6b72a', ink: '#2e1d00', note: 'Only one or two answers per question reach the helix.' },
+  { name: 'First aid',    title: 'First aid',       points: 10,  color: '#b06a26', ink: '#ffffff', icon: 'tierAid',    emoji: '🩹', recovery: '6 weeks',    note: 'The answers most people think of first.' },
+  { name: 'Sutures',      title: 'Stitched up',     points: 25,  color: '#2f8f83', ink: '#ffffff', icon: 'tierSuture', emoji: '🧵', recovery: '3 weeks',    note: 'Familiar, but a step past the obvious.' },
+  { name: 'Open surgery', title: 'Open surgery',    points: 50,  color: '#c2414b', ink: '#ffffff', icon: 'tierOpen',   emoji: '🔪', recovery: '10 days',    note: 'Less common answers that take real recall.' },
+  { name: 'Keyhole',      title: 'Keyhole surgery', points: 75,  color: '#3d68d8', ink: '#ffffff', icon: 'tierKey',    emoji: '📷', recovery: '4 days',     note: 'Specialist knowledge.' },
+  { name: 'Microsurgery', title: 'Microsurgery',    points: 100, color: '#7650d8', ink: '#ffffff', icon: 'tierMicro',  emoji: '🔬', recovery: '2 days',     note: 'Unusual details few players reach.' },
+  { name: 'Robotic',      title: 'Robotic surgery', points: 150, color: '#d99a12', ink: '#2b1d00', icon: 'tierRobot',  emoji: '🤖', recovery: 'Home today', note: 'Only one or two answers per question earn the robot.' },
 ]
+
+// Career ranks, by total career points.
+const ranks = [
+  { name: 'Med student', points: 0 },
+  { name: 'Intern', points: 300 },
+  { name: 'Resident', points: 900 },
+  { name: 'Fellow', points: 2000 },
+  { name: 'Attending', points: 4000 },
+  { name: 'Chief of surgery', points: 7000 },
+]
+function rankFor(points) {
+  let i = 0
+  while (i + 1 < ranks.length && points >= ranks[i + 1].points) i++
+  return { index: i, rank: ranks[i], next: ranks[i + 1] || null }
+}
 
 const samples = [
   {
-    topic: 'Anatomy', icon: 'skull', art: 'skull', prompt: 'Name one of the 22 bones of the human skull.',
+    topic: 'Anatomy', icon: 'skull', art: 'skull', name: 'Skull bones', prompt: 'Name one of the 22 bones of the human skull.',
     hint: 'Think of the bones around your eyes, your jaw, or the roof of your mouth.',
     answers: [
       [10,'Mandible','jawbone','lower jaw','jaw','mandibular bone'],
@@ -25,7 +40,7 @@ const samples = [
     ]
   },
   {
-    topic: 'Physiology', icon: 'pulse', art: 'pituitary', prompt: 'Name a hormone released by the pituitary gland.',
+    topic: 'Physiology', icon: 'pulse', art: 'pituitary', name: 'Pituitary hormones', prompt: 'Name a hormone released by the pituitary gland.',
     hint: 'Think of growth, milk production, or the regulation of other endocrine glands.',
     answers: [
       [10,'Growth hormone','GH','HGH','somatotropin','human growth hormone'],
@@ -37,7 +52,7 @@ const samples = [
     ]
   },
   {
-    topic: 'Biochemistry', icon: 'dna', art: 'molecule', prompt: 'Name one of the 20 standard amino acids.',
+    topic: 'Biochemistry', icon: 'dna', art: 'molecule', name: 'Amino acids', prompt: 'Name one of the 20 standard amino acids.',
     hint: 'Consider the amino acids you get from your diet or the simplest one, with only hydrogen as its side chain.',
     answers: [
       [10,'Glycine','Gly'], [10,'Alanine','Ala'], [10,'Leucine','Leu'], [25,'Tryptophan','Trp'],
@@ -49,7 +64,7 @@ const samples = [
     ]
   },
   {
-    topic: 'Neurology', icon: 'pulse', art: 'brain', prompt: 'Name one of the 12 cranial nerves.',
+    topic: 'Neurology', icon: 'pulse', art: 'brain', name: 'Cranial nerves', prompt: 'Name one of the 12 cranial nerves.',
     hint: 'Start with smell or vision. Several other nerves help control eye movement.',
     answers: [
       [10,'Optic','CN II','CN 2'], [10,'Vagus','CN X','CN 10'], [10,'Olfactory','CN I','CN 1'],
@@ -61,7 +76,7 @@ const samples = [
     ]
   },
   {
-    topic: 'Nutrition', icon: 'dna', art: 'citrus', prompt: 'Name one of the 13 essential vitamins.',
+    topic: 'Nutrition', icon: 'dna', art: 'citrus', name: 'Vitamins', prompt: 'Name one of the 13 essential vitamins.',
     hint: 'A letter or a B vitamin with its number works. Some vitamins are also known by their chemical names.',
     answers: [
       [10,'Vitamin C','ascorbic acid','ascorbate'], [10,'Vitamin D','calciferol','D2','D3','cholecalciferol','ergocalciferol'],
@@ -72,7 +87,7 @@ const samples = [
     ]
   },
   {
-    topic: 'Pharmacology', icon: 'pulse', art: 'capsule', prompt: 'Name a statin used to lower cholesterol.',
+    topic: 'Pharmacology', icon: 'pulse', art: 'capsule', name: 'Statins', prompt: 'Name a statin used to lower cholesterol.',
     hint: 'Most generic names in this drug class end in “statin”. Brand names work too.',
     answers: [
       [10,'Atorvastatin','Lipitor'], [25,'Rosuvastatin','Crestor'], [50,'Simvastatin','Zocor'],
@@ -81,7 +96,7 @@ const samples = [
     ]
   },
   {
-    topic: 'Anatomy', icon: 'skull', art: 'wrist', prompt: 'Name one of the eight carpal bones.',
+    topic: 'Anatomy', icon: 'skull', art: 'wrist', name: 'Carpal bones', prompt: 'Name one of the eight carpal bones.',
     hint: 'These small wrist bones sit in two rows between the forearm and the hand.',
     answers: [
       [10,'Scaphoid','carpal navicular'], [25,'Lunate','semilunar'],

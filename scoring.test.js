@@ -4,8 +4,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const source = fs.readFileSync(__dirname + '/demo.js', 'utf8')
-const {tiers, samples, tierSize, normalize, matchAnswer} = vm.runInNewContext(
-  source + '\n;({tiers, samples, tierSize, normalize, matchAnswer})'
+const {tiers, samples, tierSize, normalize, matchAnswer, ranks, rankFor} = vm.runInNewContext(
+  source + '\n;({tiers, samples, tierSize, normalize, matchAnswer, ranks, rankFor})'
 )
 
 test('six increasing point values, seven questions', () => {
@@ -38,9 +38,10 @@ for (const question of samples) {
   })
 }
 
-test('every tier is a distinct layer with its own colour', () => {
-  assert.deepEqual(Array.from(tiers, t => t.name), ['Skin','Tissue','Bloodstream','Cell','Nucleus','Helix'])
+test('every tier is a distinct procedure with its own colour', () => {
+  assert.deepEqual(Array.from(tiers, t => t.name), ['First aid','Sutures','Open surgery','Keyhole','Microsurgery','Robotic'])
   assert.equal(new Set(Array.from(tiers, t => t.color)).size, tiers.length)
+  for (const t of tiers) assert.ok(t.title && t.recovery && t.emoji && t.icon, t.name)
 })
 
 test('small typos are forgiven, ambiguous ones are not', () => {
@@ -52,4 +53,18 @@ test('small typos are forgiven, ambiguous ones are not', () => {
   assert.equal(matchAnswer(find('statin'), 'flovastatin'), null)
   assert.equal(matchAnswer(find('cranial'), 'cn 13'), null)
   assert.equal(matchAnswer(find('skull'), 'Mandible').corrected, false)
+})
+
+test('career ranks climb with banked points', () => {
+  assert.equal(rankFor(0).rank.name, ranks[0].name)
+  assert.equal(rankFor(299).rank.name, 'Med student')
+  assert.equal(rankFor(300).rank.name, 'Intern')
+  assert.equal(rankFor(300).next.name, 'Resident')
+  const top = rankFor(1e6)
+  assert.equal(top.rank, ranks.at(-1))
+  assert.equal(top.next, null)
+})
+
+test('every question names its case', () => {
+  for (const q of samples) assert.ok(q.name && q.art, q.prompt)
 })

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b2226">
-<title>Helix • Daily dive</title>
+<meta name="theme-color" content="#e3e9eb">
+<title>Helix • Operating theatre</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,16 +13,22 @@
   <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
   <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
-  <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
   <symbol id="skipIcon" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m8-12 6 6-6 6"/></symbol>
   <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/></symbol>
   <symbol id="closeIcon" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
   <symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
   <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
   <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></symbol>
+  <symbol id="operate" viewBox="0 0 24 24"><path d="M3 21 13.5 10.5M13.5 10.5c2.5-3 5-5.5 7.5-6.5-1 2.5-3.5 5-6.5 7.5z"/></symbol>
+  <symbol id="tierAid" viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-40 12 12)"/><path d="M10.6 10.6h.01M13.4 13.4h.01M13.4 10.6h.01M10.6 13.4h.01"/></symbol>
+  <symbol id="tierSuture" viewBox="0 0 24 24"><path d="M5 18A9 9 0 0 1 18 5"/><path d="M18 5c3 3-1 6-3 7s-5 4-2 8"/><path d="M8 10l3 3M11 7l3 3"/></symbol>
+  <symbol id="tierOpen" viewBox="0 0 24 24"><path d="M3 21 12 12M12 12c2-3.5 5-6.5 9-8-1 4-4.5 7-9 8z"/><path d="M5 15h4"/></symbol>
+  <symbol id="tierKey" viewBox="0 0 24 24"><circle cx="12" cy="15" r="3"/><path d="M5 4l5 8M19 4l-5 8M12 3v9"/></symbol>
+  <symbol id="tierMicro" viewBox="0 0 24 24"><path d="M9 3h4l-1 9h-2zM10 12v3M5 21h14M8 18h8M15 9a5 5 0 0 1 2 9"/></symbol>
+  <symbol id="tierRobot" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="11" cy="8" r="2"/><circle cx="18" cy="11" r="1.6"/><path d="M6 16 10 10M13 8.5l3.5 1.8M18 12.6V16M16 16h4M3 21h7"/></symbol>
 </svg>
 <header>
-  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="currentColor" stroke="none"/><path d="M14 6c0 10 12 10 12 20 0 4-2 6-2 8M26 6c0 10-12 10-12 20 0 4 2 6 2 8M15 12h10M15 28h10M17 20h6" stroke="#0b2226" stroke-width="2.4"/></svg>Helix</div>
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="13" fill="currentColor" stroke="none"/><path d="M14 6c0 10 12 10 12 20 0 4-2 6-2 8M26 6c0 10-12 10-12 20 0 4 2 6 2 8M15 12h10M15 28h10M17 20h6" stroke="#fff" stroke-width="2.4"/></svg>Helix<small>Operating theatre</small></div>
   <div id="score" aria-live="polite" hidden><strong>0</strong><span>pts</span></div>
   <div class="tools">
     <button id="rules"><svg><use href="#help"/></svg><span>How to play</span></button>
@@ -31,8 +37,8 @@
 </header>
 <main id="stage">
   <canvas id="world" aria-hidden="true"></canvas>
-  <div id="dots" role="list" aria-label="Round progress" hidden></div>
-  <section id="question" hidden>
+  <div id="dots" role="list" aria-label="Theatre list progress" hidden></div>
+  <section id="question" class="card" hidden>
     <span id="topic"></span>
     <h1 id="prompt"></h1>
   </section>
@@ -45,20 +51,22 @@
       </div>
       <p id="error" role="alert"></p>
       <div class="actions">
-        <button type="button" id="skip">Skip<svg><use href="#skipIcon"/></svg></button>
-        <button class="primary" id="submit">Dive<svg><use href="#down"/></svg></button>
+        <button type="button" id="skip">Refer<svg><use href="#skipIcon"/></svg></button>
+        <button class="primary" id="submit">Operate<svg><use href="#operate"/></svg></button>
       </div>
     </form>
   </section>
+  <button id="fast" class="chip" hidden>Skip animation<svg><use href="#skipIcon"/></svg></button>
   <section id="reveal" class="card" hidden aria-live="polite"></section>
   <section id="start" class="panel">
     <div class="sheet">
-      <p class="when"><time></time> · Daily dive</p>
-      <h2>How deep can you go?</h2>
-      <p class="lede">Seven medical questions. Obvious answers stop at the skin. Rare ones dive all the way down to the helix.</p>
-      <ol class="layers" id="layers"></ol>
+      <p class="when"><time></time> · Today's theatre list</p>
+      <h2>Scrub in, Doctor.</h2>
+      <p class="lede">Seven medical questions. A common answer gets a plaster. A rare one gets the robot.</p>
+      <ol class="procedures" id="procedures"></ol>
+      <div class="career" id="career"></div>
       <label class="switch"><input type="checkbox" id="relaxed"><span></span>Relaxed mode: no timer</label>
-      <button class="primary big" id="play">Start the dive<svg><use href="#down"/></svg></button>
+      <button class="primary big" id="play">Scrub in<svg><use href="#arrow"/></svg></button>
     </div>
   </section>
   <section id="results" class="panel" hidden>
@@ -71,7 +79,7 @@
   <div id="body"></div>
 </dialog>
 <script src="demo.js"></script>
-<script src="helix.js"></script>
+<script src="theatre.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
