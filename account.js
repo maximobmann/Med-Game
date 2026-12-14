@@ -122,20 +122,28 @@ const account = (() => {
       for (const r of Object.values(next.results)) if (!results[r.day]) upload.push(r)
     }
     for (const r of Object.values(next.results)) delete r.pending
+    // A first save proves this viewer may write here. Viewers who can't stay
+    // guests on this device.
+    if (!meta) { try { await timeout(db.doc('data/users/' + uid + '/meta').set(metaOf(next))) } catch { return } }
     cloud = { db, uid }
     kind = 'cloud'
     profile = next
     changed('')
     try {
-      if (!meta || guest) await saveMeta()
+      if (meta && guest) await saveMeta()
       for (const r of upload) await db.doc('data/users/' + uid + '/d' + r.day).set(wire(r))
       await publish()
     } catch { status = 'Couldn’t reach your Claude account. Rounds will sync later.'; for (const f of listeners) f(profile) }
   }
-  const saveMeta = () => cloud.db.doc('data/users/' + cloud.uid + '/meta').set({ seed: profile.seed, handle: profile.handle, legacy: profile.legacy })
+  const metaOf = p => ({ seed: p.seed, handle: p.handle, legacy: p.legacy })
+  const saveMeta = () => cloud.db.doc('data/users/' + cloud.uid + '/meta').set(metaOf(profile))
   // The public card other players see on the leaderboards.
   async function publish() {
     if (!cloud) return
+    // Viewers who may only read the page keep their private save but get no card.
+    try { await writeCard() } catch {}
+  }
+  async function writeCard() {
     const { rating, games } = ratingOf(profile)
     const recent = {}
     for (const r of rankedResults(profile).slice(-30)) recent[r.day] = r.score
