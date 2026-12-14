@@ -20,6 +20,15 @@ test('six increasing point values, seven varied daily cases', () => {
   }
 })
 
+test('daily lists recombine all 21 questions without back-to-back repeats', () => {
+  const lists = Array.from({length: 42}, (_, day) => dailyCases(day))
+  for (let day = 0; day < lists.length; day++) {
+    if (day % 3 === 0) assert.equal(new Set(lists.slice(day, day + 3).flat()).size, samples.length)
+    if (day > 0) assert.ok(lists[day].every(q => !lists[day - 1].includes(q)))
+    if (day >= 3) assert.ok(lists[day].some(q => !lists[day - 3].includes(q)))
+  }
+})
+
 for (const question of samples) {
   test(question.prompt, () => {
     const highest = tierSize(question, tiers.at(-1))

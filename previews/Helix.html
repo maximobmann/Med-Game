@@ -991,8 +991,10 @@ const decks = [
 const samples = decks.flat()
 function dailyCases(day) {
   return decks.map((deck, i) => {
-    // A different step and offset in each discipline keep adjacent lists distinct.
-    const n = day + i * 2
+    // Each deck gives a full set before its order shifts. Stagger the shifts
+    // so the same groups of seven don't keep returning every three days.
+    const shift = Math.floor(day / (deck.length * (i + 1)))
+    const n = day + i * 2 + shift
     return deck[((i % 2 ? -n : n) % deck.length + deck.length) % deck.length]
   })
 }
@@ -1034,8 +1036,9 @@ function curveSVG(stats, bins, score, max) {
   const x = v => 16 + 328 * v / max
   const baseline = 92
   const y = v => baseline - 63 * Math.exp(-.5 * ((v - stats.mean) / stats.sigma) ** 2)
-  const path = Array.from({ length: 151 }, (_, i) => {
-    const v = max * i / 150
+  // Centre the samples on the mean so even two close scores have a visible peak.
+  const values = Array.from({ length: 121 }, (_, i) => stats.mean + (i - 60) * stats.sigma / 12)
+  const path = [0, ...values.filter(v => v > 0 && v < max), max].map((v, i) => {
     return (i ? 'L' : 'M') + x(v).toFixed(2) + ' ' + y(v).toFixed(2)
   }).join('')
   const marker = x(score), label = Math.max(31, Math.min(329, marker))
@@ -2526,7 +2529,7 @@ const theatre = (() => {
 
   // ---------- the cases ----------
   const SITES = {
-    head: { p: [4.705, 8, 3.312], u: [0, 1], s: .5, zoom: 1.2, surgeon: [5.15, 6.05, PI / 2], assistant: [7.25, 6.05, PI / 2], scope: [3.4, 4.1] },
+    head: { p: [4.705, 8, 3.303], u: [0, 1], s: .44, zoom: 1.2, surgeon: [5.15, 6.05, PI / 2], assistant: [7.25, 6.05, PI / 2], scope: [3.4, 4.1] },
     chest: { p: [6.2, 8, 2.92], u: [1, 0], s: .9, window: true, surgeon: [6.6, 6.05, PI / 2], assistant: [8.7, 6.05, PI / 2], scope: [4.9, 4.1] },
     abdomen: { p: [8.15, 8, 2.83], u: [1, 0], s: .9, window: true, surgeon: [8.25, 6.05, PI / 2], assistant: [10.35, 6.05, PI / 2], scope: [6.5, 4.1] },
     arm: { p: [7.0, 10.35, 2.469], u: [0, 1], s: .55, zoom: 1.1, surgeon: [5.75, 10.6, -.2], assistant: [8.6, 6.05, PI / 2], scope: [4.6, 13.2] },
@@ -2551,11 +2554,14 @@ const theatre = (() => {
   const lampHome = [6.12, 8, 2.92], lampAim = [...lampHome], lampHead = [6.16, 9.01, 6.9]
   let lampPower = .63
 
-  // A point on the operating site: u along the wound, v across it, in hundredths of a world unit.
-  const at = (u, v = 0, dz = 0) => [
-    site.p[0] + (site.u[0] * u - site.u[1] * v) * .01 * site.s,
-    site.p[1] + (site.u[1] * u + site.u[0] * v) * .01 * site.s,
-    site.p[2] + dz]
+  // Tool tips and surface markings share the same head curvature and forearm taper.
+  function at(u, v = 0, dz = 0) {
+    const k = .01 * site.s, h = u * k
+    if (site === SITES.head) dz += Math.sqrt(Math.max(0, .53 ** 2 - h ** 2)) - .53
+    if (site === SITES.arm) dz -= .1 * h
+    return [site.p[0] + site.u[0] * h - site.u[1] * v * k,
+      site.p[1] + site.u[1] * h + site.u[0] * v * k, site.p[2] + dz]
+  }
   // Where a hand holds an instrument whose tip is at `tip`, seen from a person.
   const grip = (who, tip, reach = .5, up = .42) => {
     const d = norm([who.x - tip[0], who.y - tip[1], 0])
@@ -2705,7 +2711,7 @@ const theatre = (() => {
       pose(t, S) {
         const w = S.wound, s = S.surgeon
         w.marker = 1 - span(t, 0, 300)
-        S.scope = inOut(span(t, 0, 900)) * (1 - .6 * inOut(span(t, 4050, 4400)))
+        S.scope = inOut(span(t, 0, 900)) * (1 - inOut(span(t, 3820, 4400)))
         S.iris = outC(span(t, 900, 1300)) * (1 - span(t, 3800, 4100))
         s.lean = S.scope * .9
         const k = Math.min(1, S.scope * 1.4), q = t / 160
@@ -2716,33 +2722,41 @@ const theatre = (() => {
       },
     },
     { // Robotic: lights down, the robot descends, lasers and a gold suture, then applause
-      dur: 7200, zoom: 1.3, label: 'ROBOTIC', orbit: [2000, 6200],
+      dur: 7200, zoom: 1.42, label: 'ROBOTIC', orbit: [2000, 6200],
       cues: [[0, 'whoosh'], [600, 'servo'], [2000, 'servo'], [3000, 'laser'], [4150, 'zip'], [5250, 'chime'], [5800, 'servo'], [5950, 'cheer']],
       fx: [[3900, () => burst('spark', at(0, 0, .1), 18, { speed: 1.1, size: .7, colors: ['#fff3c4', '#f6b72a', '#ff8a6b'] })],
         [5250, () => burst('star', at(0, 0, .3), 8, { speed: .7, size: 1.2, color: '#f6b72a', up: .6 })],
         [5950, () => confetti()]],
       pose(t, S) {
-        const w = S.wound, s = S.surgeon, a = S.assistant, n = S.nurse
-        S.light = 1 - .55 * inOut(span(t, 0, 700)) * (1 - inOut(span(t, 5800, 6500)))
-        S.lamp = add(site.p, [-2.8, -2.6, 0]); S.lampOn = 1 - .7 * span(t, 0, 600) * (1 - span(t, 5900, 6600))
-        // the surgeon walks to the console
-        const from = [s.x, s.y], walk = inOut(span(t, 250, 1500))
-        const mid = [mix(from[0], CONSOLE[0], .5) + .6, mix(from[1], CONSOLE[1], .5) - .1]
-        const pos = walk < .5 ? [mix(from[0], mid[0], walk * 2), mix(from[1], mid[1], walk * 2)] : [mix(mid[0], CONSOLE[0], walk * 2 - 1), mix(mid[1], CONSOLE[1], walk * 2 - 1)]
-        const dir = walk < 1 && walk > 0 ? Math.atan2(pos[1] - (walk < .5 ? from[1] : mid[1]), pos[0] - (walk < .5 ? from[0] : mid[0])) : -PI / 2
-        s.x = pos[0]; s.y = pos[1]
-        s.face = walk <= 0 ? s.face : walk >= 1 ? -PI / 2 : dir
-        s.step = walk * 4 * PI; s.bob = Math.abs(Math.sin(s.step)) * .055
-        if (walk >= 1) {
-          s.lean = .7
-          const pulse = Math.sin(t / 120) * .03
-          hold(s, 'lh', [CONSOLE[0] - .35, CONSOLE[1] - .75, 3.0 + pulse], span(t, 1500, 1800))
-          hold(s, 'rh', [CONSOLE[0] + .35, CONSOLE[1] - .75, 3.0 - pulse], span(t, 1500, 1800))
+        const w = S.wound, n = S.nurse
+        // The nearer clinician takes the controls. Nobody crosses the table.
+        const wrist = site === SITES.arm
+        const s = wrist ? S.assistant : S.surgeon, a = wrist ? S.surgeon : S.assistant
+        S.light = 1 - .53 * inOut(span(t, 0, 700)) * (1 - inOut(span(t, 5800, 6500)))
+        const walk = .5 - .5 * Math.cos(PI * span(t, 120, 1470))
+        const clear = inOut(span(t, 80, 1520)) * (1 - inOut(span(t, 5450, 6830)))
+        a.x += (wrist ? -2 : .96) * clear
+        a.y += (wrist ? .85 : -.45) * clear
+        a.step = TAU * clear
+        if (site === SITES.head) {
+          S.anaes.y += clear * 1.48
+          S.anaes.step = TAU * clear
         }
+        const distance = CONSOLE[0] - s.x
+        s.x += distance * walk
+        s.y = mix(s.y, CONSOLE[1], walk) - .543 * Math.sin(PI * walk)
+        s.face = mix(s.face, -PI / 2, inOut(span(t, 0, 330))) + .9 * Math.sin(PI * walk) * Math.min(1, distance)
+        s.step = walk * TAU * (distance > 2 ? 2 : 1)
+        s.bob = Math.abs(Math.sin(s.step)) * .055
+        const reach = inOut(span(t, 1250, 1650))
+        s.lean = .69 * reach
+        const pulse = Math.sin(t / 120) * .03
+        hold(s, 'lh', [CONSOLE[0] + .34, 3.498, 2.986 + pulse], reach)
+        hold(s, 'rh', [CONSOLE[0] - .34, 3.498, 2.986 - pulse], reach)
         // the robot
         const drop = inOut(span(t, 600, 2000)) * (1 - inOut(span(t, 6200, 7100)))
         const unfold = [0, 1, 2, 3].map(k => inOut(span(t, 2000 + k * 140, 2700 + k * 140)) * (1 - inOut(span(t, 5800 + k * 80, 6300 + k * 80))))
-        S.robot = { drop, unfold }
+        S.robot = { drop, unfold, t }
         S.lasers = span(t, 3000, 3300) * (1 - span(t, 4050, 4250))
         w.marker = 1 - span(t, 2600, 3000)
         w.cut = inOut(span(t, 3050, 4050)); w.glow = t < 4100 ? w.cut : -1
@@ -3205,7 +3219,7 @@ const theatre = (() => {
 
     // the operating site
     if (lying) {
-      decal(at(0, 0, .009), site.u, .01 * site.s, site.s, woundArt, .47)
+      if (phase !== 'idle') operatingSite()
       for (const port of S.ports) {
         if (port.s > .01) cyl(port.p[0], port.p[1], port.p[2], .1 * Math.max(.7, site.s), .42 * port.s, '#3d4a50', { n: 10, top: '#3d68d8' })
       }
@@ -3224,6 +3238,27 @@ const theatre = (() => {
     g.fillStyle = 'rgba(120,80,40,.3)'
     for (const x of [-32, -24, 24, 32]) for (const y of [-6, 6]) { disc(g, x, y, 1.4); g.fill() }
     g.restore()
+  }
+  const ink = document.createElement('canvas').getContext('2d')
+  ink.canvas.width = 400
+  ink.canvas.height = 256
+  function operatingSite() {
+    const c = at(0, 0, .009), k = .01 * site.s
+    if (site.window) return decal(c, site.u, k, site.s, woundArt, .47)
+    const extent = [site.s, site.s, 0]
+    put(sub(c, extent), add(c, extent), () => {
+      const across = [-k, 0, 0]
+      if (site === SITES.arm) return mapTo(c, [0, k, -.1 * k], across, woundArt)
+      // Wrap a single drawing around the forehead in narrow tangent strips.
+      ink.setTransform(2, 0, 0, 2, 200, 128)
+      ink.clearRect(-100, -64, 200, 128)
+      woundArt(ink)
+      for (let u = -100; u < 100; u += 10) {
+        const a = at(u, 0, .009), step = mul(sub(at(u + 10, 0, .009), a), .1)
+        if (V[2] * step[1] <= V[1] * step[2]) continue
+        mapTo(a, step, across, g => g.drawImage(ink.canvas, (u + 100) * 2, 0, 20, 256, 0, -64, 10.35, 128))
+      }
+    }, .47)
   }
   function woundArt(g) {
     const w = S.wound, L = w.len || 70
@@ -3575,25 +3610,81 @@ const theatre = (() => {
     disposalBins()
     stool()
     linens()
-    // surgeon console for the robot
-    shadow(8.6, 2.9, 1.4, .9, .16)
-    box(7.6, 2.2, 0, 2.0, 1.2, 1.7, '#e8edef')
-    box(7.5, 3.15, 1.7, 2.2, .45, .16, '#3a464c')
-    box(7.85, 2.25, 1.7, 1.5, .75, 1.25, '#3a464c', { top: '#2c363b', face: (i, a, b, z0, z1, f) => { if (i === 2) consoleFace(a, b, z0, z1, f) } })
-    box(7.85, 2.25, 2.95, 1.5, .75, .08, '#d99a12')
-    // ceiling lamp
+    consoleStation()
     lamp()
-    // microscope on its stand (parked, or swung over the site)
     microscope()
     if (S.robot && S.robot.drop > 0) robot()
   }
-  function consoleFace(a, b, z0, z1, f) {
-    const d = norm([b[0] - a[0], b[1] - a[1], 0])
-    mapTo([a[0], a[1], z1], mul(d, .01), [0, 0, -.01], g => {
-      g.fillStyle = '#10181c'; rr(g, 20, 12, 110, 46, 14); g.fill()
-      g.fillStyle = S.robot ? '#f6b72a' : '#2a3a40'
-      disc(g, 52, 35, 12); g.fill(); disc(g, 98, 35, 12); g.fill()
-      g.fillStyle = tone('#7d8a90', f); g.font = '700 14px ' + FONT; g.fillText('CONSOLE', 44, 100)
+  // A stereo viewing hood, two grips and a foot switch for the robotic case.
+  function consoleStation() {
+    const x = CONSOLE[0], active = !!S.robot
+    const status = active ? '#70ffe0' : '#edb637'
+    shadow(x, 3.03, 1.85, 1.33, .29)
+    group(() => {
+      softBox(x - 1, 2.05, .035, 2, 1.34, .197, '#426176', .207)
+      softBox(x - .858, 2.15, .233, 1.716, 1.09, .28, '#c6d8e1', .164)
+      softBox(x - .664, 2.204, .515, 1.328, .888, 2.675, '#cedfe8', .139, {
+        face(i, a, b, z0, z1) {
+          if (i !== 4 && i !== 9) return
+          surface(a, b, z0, z1, 110, 247, () => {
+            paint.panel(8, 12, 94, 214, 12, '#426177')
+            for (let j = 0; j < 6; j++) paint.panel(26, 146 + 10 * j, 58, 4, 2, '#16384e')
+            paint.panel(33, 119, 44, 7, 3, status)
+          })
+        }
+      })
+      softBox(x - .89, 2.08, 2.989, 1.78, 1.079, .31, '#3f5f75', .15)
+    })
+    group(() => {
+      softBox(x - 1.05, 2.936, 2.178, 2.1, .779, .154, '#d7e4ea', .173)
+      softBox(x - .99, 3.419, 2.333, 1.98, .372, .123, '#315064', .091)
+      for (const side of [-1, 1]) {
+        const base = [x + .778 * side, 3.16, 2.378]
+        const lever = [x + side * .34, 3.498, 2.925]
+        rod(base, lever, .067, '#95b3c5')
+        ball(lever, .109, '#365769')
+        rod(lever, add(lever, [0, 0, .165]), .055, status)
+      }
+    })
+    group(() => {
+      softBox(x - .893, 2.113, 3.205, 1.786, 1.13, .905, '#eef3f5', .154, {
+        face(i, a, b, z0, z1) {
+          if (i !== 4 && i !== 14) return
+          surface(a, b, z0, z1, 82, 90, () => {
+            paint.panel(11, 9, 61, 72, 9, '#32546a')
+            paint.oval(41, 43, 19, 19, '#213d50', status, 4)
+            paint.label('H', 41, 52, 24, '#e5faff', 'center')
+            paint.panel(25, 70, 33, 3, 1.5, status)
+          })
+        }
+      })
+      softBox(x - .921, 2.085, 4.11, 1.842, 1.18, .101, '#e9a62f', .19)
+      softBox(x - .848, 2.108, 4.211, 1.696, 1.098, .117, '#eff6f8', .16)
+      softBox(x - .704, 3.114, 3.31, 1.408, .366, .71, '#284254', .094, {
+        bias: .52,
+        face(i, a, b, z0, z1) {
+          if (i !== 9) return
+          surface(a, b, z0, z1, 122, 72, () => {
+            for (const dx of [33, 89]) {
+              paint.oval(dx, 34, 23, 23, '#102738', '#5387a1', 3)
+              paint.oval(dx, 34, 13, 13, active ? '#5cf6d9' : '#40718b', '#9bd7d7', 2)
+              paint.oval(dx - 4, 27, 4, 4, '#ffffffbe')
+            }
+          })
+        }
+      })
+    })
+    for (const side of [-1, 1]) softBox(x + side * .316 - .18, 3.38, .024, .36, .489, .129, '#435a6d', .035)
+  }
+
+  function joint(p, r, colour) {
+    ball(p, r, '#365366', {
+      bias: .33,
+      paint: ([x, y], radius) => {
+        paint.oval(x, y, radius * .785, radius * .785, colour, '#b5d3dd', radius * .092)
+        paint.oval(x, y, radius * .428, radius * .428, '#264458')
+        paint.oval(x - radius * .065, y - radius * .098, radius * .226, radius * .226, '#dff5fd')
+      }
     })
   }
   function link(a, b, radius, colour, trim = '#47979b') {
@@ -3610,8 +3701,8 @@ const theatre = (() => {
     const side = phase !== 'idle' && site === SITES.arm
     const off = side ? [1.45, -1, 4.68] : [.04, 1.01, 3.98]
     if (free?.phase === 'operating') off[2] += .63
-    const park = S.robot ? 1 : S.scope
-    const aim = mixP(add(S.lamp, off), [2.85, 3.16, 7.24], park)
+    const park = S.robot ? inOut(span(S.robot.t, 0, 940)) * (1 - inOut(span(S.robot.t, 6000, 7050))) : S.scope
+    const aim = mixP(add(S.lamp, off), [1.47, 1.92, 5.5], park)
     for (let i = 0; i < 3; i++) {
       lampAim[i] += (S.lamp[i] - lampAim[i]) * k
       lampHead[i] += (aim[i] - lampHead[i]) * k
@@ -3682,47 +3773,84 @@ const theatre = (() => {
   }
   function microscope() {
     const base = site.scope, k = S.scope
-    const col = [base[0], base[1]], top = [col[0], col[1], 6.1]
-    shadow(col[0], col[1], .9, .9, .2)
-    box(col[0] - .55, col[1] - .55, 0, 1.1, 1.1, .3, '#dfe5e7')
-    cyl(col[0], col[1], .3, .16, 5.8, '#e8edef', { n: 10 })
+    const height = mix(4.02, 6.1, k)
+    const col = [mix(site === SITES.arm ? 4.48 : 3.6, base[0], k), mix(site === SITES.arm ? 13.62 : 2.35, base[1], k)]
+    const top = [col[0], col[1], height]
+    rollingStand(col[0], col[1], .603, height, .11)
+    cyl(col[0], col[1], height - .4, .143, .3, '#d5e8ed')
     // parked: pointing away from the table; deployed: over the site
     const parked = Math.atan2(col[1] - 8, col[0] - 8) + .4
     const want = Math.atan2(site.p[1] - col[1], site.p[0] - col[0])
     let da = want - parked; da = Math.atan2(Math.sin(da), Math.cos(da))
-    const a = parked + da * k, reach = mix(1.6, Math.hypot(site.p[0] - col[0], site.p[1] - col[1]), k)
-    const end = [col[0] + Math.cos(a) * reach, col[1] + Math.sin(a) * reach, 6.1]
-    ball(top, .2, '#9aa8ad')
-    rod(top, end, .12, '#e8edef')
-    ball(end, .17, '#d99a12')
+    const a = parked + da * k, reach = mix(1.05, Math.hypot(site.p[0] - col[0], site.p[1] - col[1]), k)
+    const end = [col[0] + Math.cos(a) * reach, col[1] + Math.sin(a) * reach, height]
+    const hinge = add(mixP(top, end, .47), [-.17, .08, .47])
+    link(top, hinge, .102, '#d0e2ec', '#8366ba')
+    link(hinge, end, .087, '#f4f8ff', '#8366ba')
+    joint(top, .187, '#8d6ccb')
+    joint(hinge, .171, '#6848a1')
+    joint(end, .144, '#9679cf')
     const optic = add(end, [0, 0, -1.2 + .2 * (1 - k)])
     rod(end, add(optic, [0, 0, .35]), .07, '#c9d2d5')
     box(optic[0] - .35, optic[1] - .25, optic[2] - .1, .7, .5, .55, '#e8edef', { r: a })
     cyl(optic[0], optic[1], optic[2] - .4, .14, .32, '#3a464c', { n: 10 })
     const eye = [optic[0] - Math.cos(a) * .3, optic[1] - Math.sin(a) * .3, optic[2] + .25]
-    rod(eye, add(eye, [-Math.cos(a) * .35, -Math.sin(a) * .35, .1]), .06, '#3a464c')
+    cyl(optic[0], optic[1], optic[2] - .273, .166, .074, '#75cced')
+    for (const side of [-.13, .13]) {
+      const start = add(eye, [side * Math.sin(a), -side * Math.cos(a), 0])
+      const end = add(start, [-Math.cos(a) * .36, -Math.sin(a) * .36, .14])
+      rod(start, end, .079, '#a2becc')
+      ball(end, .102, '#263c50')
+    }
   }
   function robot() {
-    const R = S.robot, hz = mix(12, 6.0, R.drop), hub = [site.p[0], site.p[1], hz]
-    rod([hub[0], hub[1], 16], add(hub, [0, 0, .3]), .3, '#e8edef')
-    box(hub[0] - .75, hub[1] - .75, hz - .25, 1.5, 1.5, .55, '#f2f5f6', { r: PI / 4, top: '#ffffff', lid: (pts, z) => mapTo([hub[0], hub[1], z], [.01, 0, 0], [0, .01, 0], g => { g.strokeStyle = '#d99a12'; g.lineWidth = 8; disc(g, 0, 0, 40); g.stroke() }) })
-    for (let k = 0; k < 4; k++) {
-      const u = R.unfold[k], ang = PI / 4 + k * PI / 2, d = [Math.cos(ang), Math.sin(ang), 0]
-      const S0 = add(hub, add(mul(d, .62), [0, 0, -.25]))
-      const tip = at(Math.cos(ang) * 46, Math.sin(ang) * 30, .04)
-      const wDeployed = add(tip, add(mul(d, .3 * site.s + .2), [0, 0, 1.3]))
-      const eDeployed = add(S0, add(mul(d, 1.35), [0, 0, -.35]))
-      const wFolded = add(S0, add(mul(d, .25), [0, 0, .35])), eFolded = add(S0, add(mul(d, .55), [0, 0, .1]))
-      const E = mixP(eFolded, eDeployed, u), Wr = mixP(wFolded, wDeployed, u), T = mixP(add(wFolded, [0, 0, -.4]), tip, u)
-      group(() => {
-        ball(S0, .19, '#d99a12')
-        rod(S0, E, .17, '#f2f5f6')
-        ball(E, .17, '#d99a12')
-        rod(E, Wr, .13, '#f2f5f6')
-        ball(Wr, .12, '#d99a12')
-        rod(Wr, T, .045, '#2f3a40')
+    const R = S.robot, hz = mix(12, site.p[2] + 3.2, R.drop)
+    const [x, y] = site.p, hub = [x, y, hz]
+    const gold = '#f1ae31', mint = '#65eecf'
+    group(() => {
+      cyl(x, y, hz + .26, .235, 9, '#8ba8bb')
+      cyl(x, y, hz + .865, .342, 6.2, '#dfebef')
+      cyl(x, y, hz + .781, .365, .119, '#355166')
+      cyl(x, y, hz + .921, .354, .097, gold)
+    })
+    group(() => {
+      cyl(x, y, hz - .488, .561, .2, '#244355')
+      cyl(x, y, hz - .34, .765, .125, mint, { shade: 1.14 })
+      cyl(x, y, hz - .237, .923, .22, '#456275')
+      cyl(x, y, hz - .05, .956, .358, '#ecf5f8', {
+        lid: (a, b, z) => mapTo([a, b, z], [.01, 0, 0], [0, .01, 0], () => {
+          paint.oval(0, 0, 85, 85, '#d7e5ed', '#b8ced9', 4)
+          paint.oval(0, 0, 60, 60, '#35586b', gold, 8)
+          paint.oval(0, 0, 47, 47, '#95b1bf', '#f9fcff', 4)
+          for (let j = 0; j < 16; j++) {
+            ctx.rotate(PI / 8)
+            paint.panel(-5, -83, 10, 14, 4, j % 4 === 0 ? mint : '#638a9f')
+          }
+        })
       })
-      R['tip' + k] = T
+    })
+    for (let k = 0; k < 4; k++) {
+      const u = R.unfold[k], angle = PI / 4 + k * PI / 2
+      const a = Math.cos(angle), b = Math.sin(angle)
+      const d = [a * site.u[0] - b * site.u[1], a * site.u[1] + b * site.u[0], 0]
+      const shoulder = add(hub, add(mul(d, .842), [0, 0, -.096]))
+      const elbow = add(shoulder, add(mul(d, .51 + u * .834), [0, 0, .485 - .852 * u]))
+      const tip = at(a * 60, b * 38, .079 + .044 * Math.sin(R.t / 201 + k))
+      const parked = add(shoulder, [0, 0, -.552])
+      const wrist = mixP(parked, add(tip, add(mul(d, .66), [0, 0, 1.13])), u)
+      const end = mixP(add(parked, [0, 0, -.399]), tip, u)
+      link(shoulder, elbow, .162, '#dfeef5', gold)
+      link(elbow, wrist, .122, '#f0f6f8', '#40718c')
+      joint(shoulder, .239, gold)
+      joint(elbow, .234, gold)
+      joint(wrist, .166, mint)
+      group(() => {
+        rod(wrist, end, .039, '#3a5263')
+        rod(mixP(wrist, end, .15), mixP(wrist, end, .55), .074, '#a2c1cb')
+        rod(mixP(wrist, end, .59), mixP(wrist, end, .67), .066, gold)
+        ball(end, .052, S.lasers ? '#fff2b8' : '#d1e6e6', { bias: .3 })
+      })
+      R['tip' + k] = end
     }
   }
 
@@ -3871,18 +3999,24 @@ const theatre = (() => {
     const bg = g.createRadialGradient(cx, cy, 0, cx, cy, R)
     bg.addColorStop(0, '#f6dcc0'); bg.addColorStop(.7, '#d9a184'); bg.addColorStop(1, '#5a2e22')
     g.fillStyle = bg; g.fillRect(cx - R, cy - R, 2 * R, 2 * R)
-    const gap = mix(R * .32, 0, inOut(span(t, 1300, 1700))), th = R * .22
+    const gap = mix(R * .32, 0, inOut(span(t, 1300, 1700))), th = R * .29
+    const vessel = g.createLinearGradient(cx, cy - th / 2, cx, cy + th / 2)
+    vessel.addColorStop(0, '#8c1d32'); vessel.addColorStop(.24, '#ff8583')
+    vessel.addColorStop(.54, '#dc3f53'); vessel.addColorStop(1, '#841831')
     for (const s of [-1, 1]) {
       const x0 = cx + s * R * 1.2, x1 = cx + s * gap / 2
-      g.fillStyle = '#b8283a'; g.fillRect(Math.min(x0, x1), cy - th / 2, Math.abs(x1 - x0), th)
-      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(Math.min(x0, x1), cy - th / 2 + 3, Math.abs(x1 - x0), th * .18)
+      g.fillStyle = vessel; g.fillRect(Math.min(x0, x1), cy - th / 2, Math.abs(x1 - x0), th)
       if (gap > 2) { g.fillStyle = '#6e1424'; g.beginPath(); g.ellipse(x1, cy, th * .2, th / 2, 0, 0, TAU); g.fill() }
     }
-    const stitches = clamp(Math.floor((t - 1700) / 210), 0, 8)
-    g.strokeStyle = '#2a56c6'; g.lineWidth = Math.max(1.5, R * .018)
+    const stitches = clamp((t - 1700) / 210, 0, 8)
+    g.strokeStyle = '#213fa1'; g.lineWidth = Math.max(1.5, R * .018); g.lineCap = 'round'
     for (let i = 0; i < stitches; i++) {
-      const top = i % 2 === 0, j = Math.floor(i / 2), x = cx + (j - 1.5) * th * .3, y = cy + (top ? -1 : 1) * th / 2
-      g.beginPath(); g.moveTo(x - 3, y - (top ? 6 : -6)); g.lineTo(x + 3, y + (top ? 6 : -6)); g.stroke()
+      const s = i % 2 === 0 ? -1 : 1, x = cx + (Math.floor(i / 2) - 1.5) * th * .3, y = cy + s * th / 2
+      const p = outC(clamp(stitches - i))
+      g.beginPath(); g.moveTo(x - th * .1, y + th * .18 * s)
+      g.quadraticCurveTo(x + th * (.7 - .65 * p), y - s * th * (1 - p), x + th * .09, y - s * th * .23)
+      g.stroke()
+      g.fillStyle = '#1f378a'; disc(g, x - th * .1, y + th * .18 * s, th * .056); g.fill()
     }
     if (t > 3400 && t < 3900) {
       const p = span(t, 3400, 3850), x = cx - R + 2 * R * p
@@ -3898,15 +4032,24 @@ const theatre = (() => {
     g.fillStyle = 'rgba(255,255,255,.9)'; g.font = '700 ' + Math.max(11, R * .1 | 0) + 'px ' + FONT; g.fillText('×12', cx - R * .2, cy + R * .78)
     ctx.restore()
     ctx.strokeStyle = '#3a464c'; ctx.lineWidth = 4; disc(ctx, cx, cy, R + 10); ctx.stroke()
+    // Eight indicators light up in time with the stitches.
+    ctx.save()
+    ctx.lineWidth = 3
+    for (let i = 0; i < 8; i++) {
+      const a = PI * (1.16 + .085 * i)
+      ctx.strokeStyle = stitches === 8 ? '#5affce' : i < Math.floor(stitches) ? '#c6a5ff' : '#53616e'
+      ctx.beginPath(); ctx.arc(cx, cy, R + 5, a + .023, a + .24); ctx.stroke()
+    }
+    ctx.restore()
   }
   function lasers() {
     const R = S.robot
     if (!R || S.lasers <= 0) return
-    const c = Pv(site.p)
+    const c = Pv(at(-68 + 136 * S.wound.cut, 0, .021))
     ctx.save(); ctx.globalCompositeOperation = 'lighter'
     for (let k = 0; k < 4; k++) {
       if (!R['tip' + k]) continue
-      const s = Pv(R['tip' + k]), fl = .7 + .3 * Math.sin(now / 40 + k)
+      const s = Pv(R['tip' + k]), fl = .86 + .14 * Math.sin(now / 84 + k)
       line(s, c, 'rgba(255,90,70,' + .35 * S.lasers * fl + ')', 6)
       line(s, c, 'rgba(255,230,190,' + .9 * S.lasers * fl + ')', 1.6)
     }
@@ -3950,7 +4093,10 @@ const theatre = (() => {
     stepParts(held == null ? dt : 0)
     // camera
     const orbit = act?.def.orbit
-    if (orbit && !reducedMotion.matches) cam.yaw = YAW + TAU * inOut(span(t, orbit[0], orbit[1]))
+    if (orbit && !reducedMotion.matches) {
+      const progress = span(t, orbit[0], orbit[1])
+      cam.yaw = YAW + PI * (1 - Math.cos(PI * progress))
+    }
     else cam.yaw = YAW
     let zoom = 1, f = ROOM
     if (act && free?.phase === 'operating') {

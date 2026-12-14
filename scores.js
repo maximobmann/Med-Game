@@ -35,8 +35,9 @@ function curveSVG(stats, bins, score, max) {
   const x = v => 16 + 328 * v / max
   const baseline = 92
   const y = v => baseline - 63 * Math.exp(-.5 * ((v - stats.mean) / stats.sigma) ** 2)
-  const path = Array.from({ length: 151 }, (_, i) => {
-    const v = max * i / 150
+  // Centre the samples on the mean so even two close scores have a visible peak.
+  const values = Array.from({ length: 121 }, (_, i) => stats.mean + (i - 60) * stats.sigma / 12)
+  const path = [0, ...values.filter(v => v > 0 && v < max), max].map((v, i) => {
     return (i ? 'L' : 'M') + x(v).toFixed(2) + ' ' + y(v).toFixed(2)
   }).join('')
   const marker = x(score), label = Math.max(31, Math.min(329, marker))

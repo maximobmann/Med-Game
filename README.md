@@ -1,45 +1,54 @@
-# Helix
+# Helix · Operating Theatre
 
-A daily medical trivia game set in an operating theatre. You get seven open-ended questions with 25 seconds each. Every correct answer treats the patient, and rarer answers earn bigger procedures:
+[Download the offline game](https://github.com/maximobmann/Med-Game/raw/refs/heads/codex/operating-theatre/previews/Helix.html) and open the saved HTML file in a modern browser. The game includes its own artwork, scripts and font.
 
-| Procedure | Points | What plays |
-| --- | --- | --- |
-| First aid | 10 | The nurse throws a plaster on |
+Answer seven open-ended medical trivia questions each day. You have 25 seconds per case, or you can turn on **Relaxed mode** to play without the timer. Try a familiar word first. A less obvious answer can unlock a more elaborate procedure.
+
+![The operating theatre and start screen](previews/desktop.png)
+
+[Phone layout](previews/mobile.png) · [Robotic surgery](previews/robotic.png) · [Results](previews/results.png)
+
+| Procedure | Points | Animation |
+| --- | ---: | --- |
+| First aid | 10 | A nurse tosses a plaster across the room |
 | Sutures | 25 | Four stitches and a snip |
-| Open surgery | 50 | Scalpel, retractors, a repair and staples |
+| Open surgery | 50 | A repair and staples |
 | Keyhole | 75 | Three ports and an endoscope view |
-| Microsurgery | 100 | The microscope swings in and two vessels are joined |
-| Robotic | 150 | The lights dim, the robot unfolds and the camera circles the table |
+| Microsurgery | 100 | The microscope lights up as two vessels are joined |
+| Robotic | 150 | Four arms unfold while the camera circles the table |
 
-Only one or two answers per question earn the robot. If the timer runs out the patient sits up and walks out; Refer sends the case elsewhere. After each case the game reveals every accepted answer. Your first round each day adds to a career rank, from Med student to Chief of surgery.
+The 21 prompts cover topics including anatomy, infections, chronic illnesses, compounds, hormones and nutrition. Each has 26–54 listed answers plus synonyms. Point values are set in advance. One or two answers per case earn 150 points.
 
-![Helix operating theatre](previews/desktop.png)
+**Hint** pauses the clock and can suggest an easy answer. **Refer** moves on. Tap the theatre to skip an animation. After each case, you can review all the listed answers. If time runs out, the patient wakes up.
 
-## Run locally
+## Career and scores
 
-Open `previews/Helix.html` for a self-contained offline game. For development, run the following from the repository root and visit http://localhost:3000.
+Your first completed round each UTC day adds points to your career. Replays are for practice. You start at **Average person**, pass through three learning ranks and reach **Med student** at 4,000 points. The game has ten ranks through **Chief of surgery**. These are game milestones. Career progress and the timer preference stay in your browser.
+
+To enable comparisons across players, run the included server with Python 3 from the repository root and open [localhost:3000](http://localhost:3000).
 
 ```sh
-python3 -m http.server 3000 --bind 127.0.0.1
+python3 server.py --port 3000
 ```
 
-No package installation, database or API keys are needed. The demo rotates the same seven questions by UTC day. Refreshing clears the round; the career rank and relaxed mode are kept in local storage.
+Players on the same server share a daily scoreboard. The game sends the first total, a random round identifier and the day. The server counts each identifier once, including both timed and relaxed play. Totals are self-reported. The SQLite database defaults to `~/.helix/scores.sqlite3`. Use `--db` to choose a different path. The server binds to localhost by default.
 
-## Change the game
+With at least two different totals, the chart shows the day's scores in 50-point bars and fits a bell curve using the mean and standard deviation. The comparison counts actual scores below yours and reports ties separately. Select the chart to see details and refresh the scores.
 
-- `index.html` and `style.css` define the start screen, question card, reveal card, results and dialogs.
-- `demo.js` holds the prompts, answer aliases, the six procedures and the career ranks. Each row is one canonical answer followed by its aliases. Keep one or two distinct 150-point answers per question. Matching forgives one typo (two in long words) when only one answer is that close. A question's `art` picks where on the patient it is operated: head, chest, abdomen or wrist.
-- `theatre.js` draws the isometric theatre on a canvas and plays each procedure. Every act is a pure function of time, so `theatre._seek(ms)` freezes any frame for testing.
-- `ui.js` manages the timer, hints, sound, reveals, results, career and the copyable result line. Relaxed mode turns the timer off.
-- `previews/` contains the offline build and example screenshots. The repository also includes artwork and fonts from earlier designs.
+Offline, or while waiting for enough results, the chart is labelled **Reference curve**. It models seven correct answers with each listed answer equally likely. It contains no player data.
 
-## Verify and rebuild
+## Development
 
-Use Node.js 20+ and Python 3. Edit the source files, then regenerate the offline copy and commit it alongside your changes.
+- `questions.js` holds the daily rotation and answer lists. A comma separates answers and a slash adds an alias. The six rows run from 10 to 150 points.
+- `demo.js` defines the procedures, ranks and typo matching. `scores.js` calculates score distributions and draws the chart.
+- `index.html`, `style.css` and `ui.js` handle layout, timers, sound, dialogs and results.
+- `theatre.js` coordinates the animation with `room.js`, `figures.js`, `equipment.js` and `paint.js`. During an animation, use `theatre._seek(ms)` to inspect a frame and `theatre._release()` to resume.
+- `server.py` serves the source files and the optional score API. Static hosting also works with the reference curve.
+
+Use Node.js 20+ and Python 3 to run the tests and rebuild the portable game. Commit the updated `previews/Helix.html` with the source files.
 
 ```sh
 node --test scoring.test.js
+python3 -m unittest
 python3 export.py
 ```
-
-For a manual check, play one case at each procedure level, give a wrong answer, use a hint, let the timer run out once, refer once and finish the round. Check that the results list matches the reveals, that Copy and Play again work, and that tapping the theatre skips an animation. Try a phone-sized screen and test the exported HTML offline.

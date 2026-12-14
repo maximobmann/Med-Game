@@ -195,8 +195,10 @@ const decks = [
 const samples = decks.flat()
 function dailyCases(day) {
   return decks.map((deck, i) => {
-    // A different step and offset in each discipline keep adjacent lists distinct.
-    const n = day + i * 2
+    // Each deck gives a full set before its order shifts. Stagger the shifts
+    // so the same groups of seven don't keep returning every three days.
+    const shift = Math.floor(day / (deck.length * (i + 1)))
+    const n = day + i * 2 + shift
     return deck[((i % 2 ? -n : n) % deck.length + deck.length) % deck.length]
   })
 }
