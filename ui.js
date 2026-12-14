@@ -8,8 +8,7 @@ const TIME = 25
 const roundDate = new Date()
 const dateLabel = roundDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const day = Math.floor((Date.now() - Date.UTC(2026, 11, 13)) / 86400000)
-const first = ((day % samples.length) + samples.length) % samples.length
-const round = [...samples.slice(first), ...samples.slice(0, first)]
+const round = dailyCases(day)
 const maximum = tiers.at(-1).points * round.length
 let entries = round.map(() => ({}))
 let current = 0, phase = 'start', shown = 0
@@ -84,7 +83,7 @@ modal.onclick = e => {
   const r = modal.getBoundingClientRect()
   if (e.target === modal && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) modal.close()
 }
-modal.onclose = () => { if (phase === 'ask') input.focus({ preventScroll: true }) }
+modal.onclose = () => { timer.last = performance.now(); if (phase === 'ask') input.focus({ preventScroll: true }) }
 
 const badge = t => '<span class="badge" style="--c:' + t.color + ';--i:' + t.ink + '">' + icon(t.icon) + t.name + ' · ' + t.points + '</span>'
 const procedureList = () => tiers.map(t =>
@@ -92,22 +91,82 @@ const procedureList = () => tiers.map(t =>
 $('#procedures').innerHTML = procedureList()
 $('.when time').textContent = dateLabel
 
+const scoreEndpoint = document.querySelector('meta[name="helix-scores"]')?.content
+if (scoreEndpoint) $('.when span').textContent = 'Anonymous scores'
 function careerCard(gained) {
   const r = rankFor(career.points)
   const into = r.next ? (career.points - r.rank.points) / (r.next.points - r.rank.points) : 1
-  return '<div class="rank"><small>Your rank</small><strong>' + r.rank.name + '</strong>' +
-    (gained ? '<b>+' + points(gained) + '</b>' : '') + '</div>' +
+  const caption = r.next ? points(r.next.points - career.points) + ' pts to ' + r.next.name : 'Highest rank reached'
+  const practice = gained === 0 && career.lastDay === day
+  return '<button class="rank" aria-label="Career ranks. Current rank ' + r.rank.name + '">' +
+    '<small>Your rank</small><strong>' + r.rank.name + '</strong>' +
+    (gained ? '<b>+' + points(gained) + '</b>' : practice ? '<b>Practice</b>' : '') + icon('chevron') + '</button>' +
     '<div class="bar"><i style="width:' + (into * 100).toFixed(1) + '%"></i></div>' +
-    '<p class="small">' + (r.next ? points(r.next.points - career.points) + ' career points to ' + r.next.name + '.' : 'Top of the ladder.') +
-    ' ' + points(career.points) + ' banked so far.</p>'
+    '<p class="small">' + points(career.points) + ' banked · ' + caption + '</p>'
 }
-$('#career').innerHTML = careerCard()
+$('#career').innerHTML = careerCard(career.lastDay === day ? 0 : undefined)
+document.addEventListener('click', e => {
+  if (!e.target.closest('.rank')) return
+  const current = rankFor(career.points).rank
+  dialog('Career ranks', '<p>Your first round each UTC day counts towards your career. Practice rounds don’t add points.</p>' +
+    '<ol class="ladder">' + ranks.map((r, i) => '<li' + (current === r ? ' aria-current="step"' : '') + '><span>' +
+      (i + 1) + '</span><strong>' + r.name + '</strong><span>' + points(r.points) + ' pts</span></li>').join('') +
+      '</ol><p class="small">Ranks reflect game progress only. They don’t measure medical qualifications.</p>')
+})
+
+function comparison(value, entry) {
+  const box = $('.comparison')
+  const reference = distribution(round)
+  const model = compareScores(reference, value)
+  let busy = false
+  function show(bins = {}, status = '') {
+    if (!box.isConnected) return
+    const stats = compareScores(bins, value)
+    const live = stats.count > 0 && stats.sigma > 0
+    const title = live ? 'Today’s scores' : 'Reference curve'
+    const summary = live ? 'Above ' + points(stats.below) + ' of ' + points(stats.count) :
+      status || (stats.count ? 'Awaiting more scores' : 'Model, no player data')
+    const chart = curveSVG(live ? stats : model, live ? bins : {}, value, maximum)
+    box.innerHTML = '<span class="curve-title"><strong>' + title + '</strong><span>' + summary + '</span>' + icon('chevron') + '</span>' + chart
+    box.onclick = () => {
+      const message = stats.count ? '<p>Your ' + value + ' points beat ' + points(stats.below) + ' of ' + points(stats.count) +
+        ' first rounds today. ' + points(stats.tied) + ' scored the same. The average is ' + Math.round(stats.mean) + '.</p>' : ''
+      const details = live ? 'The bars group actual totals in 50-point ranges. The bell curve uses their mean and standard deviation. Ties are excluded from your count of scores beaten.' :
+        'This reference assumes every listed answer is equally likely, with seven correct answers. Its average is ' + Math.round(model.mean) + ' points. It is not a player ranking.'
+      dialog('Score comparison', '<p><strong>' + title + ' · ' + points(value) + ' pts</strong></p>' + chart.replaceAll('sea', 'seaDialog') +
+        message + '<p>' + details + '</p><p class="small">' +
+        (scoreEndpoint ? 'Only the first round on each browser counts. This includes timed and relaxed play on this server. A shared curve appears once two different totals are available.' :
+          'This copy runs without a shared scoreboard. The hosted game can compare first rounds across players.') + '</p>' +
+        (scoreEndpoint ? '<button class="primary" id="refreshScores">Refresh scores</button>' : ''))
+      if (scoreEndpoint) $('#refreshScores').onclick = () => { modal.close(); load() }
+    }
+  }
+  async function load() {
+    if (busy) return
+    busy = true
+    show({}, 'Checking scores…')
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 5000)
+    try {
+      const options = entry ? {method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(entry)} : {}
+      const res = await fetch(scoreEndpoint + '?day=' + day, {...options, signal: controller.signal})
+      if (!res.ok) throw Error()
+      const bins = await res.json()
+      if (Object.entries(bins).some(([k,n]) => !Number.isInteger(+k) || +k < 0 || +k > maximum || !Number.isSafeInteger(n) || n < 1)) throw Error()
+      show(bins)
+    } catch { show({}, 'Scores unavailable') }
+    finally { clearTimeout(timeout); busy = false }
+  }
+  if (scoreEndpoint) load()
+  else show()
+}
 
 $('#rules').onclick = () => dialog('How to play',
   '<ol class="steps"><li><strong>Answer fast.</strong> Each case has ' + TIME + ' seconds. Type one answer and press Operate.</li>' +
   '<li><strong>Go rare.</strong> Every correct answer heals the patient, but rarer answers earn finer surgery and more points.</li>' +
-  '<li><strong>Climb the ranks.</strong> Your first round each day adds to your career, from Med student to Chief of surgery.</li></ol>' +
+  '<li><strong>Climb the ranks.</strong> Your first round each day adds to your career, from Average person through Med student to Chief of surgery.</li></ol>' +
   '<ol class="procedures">' + procedureList() + '</ol>' +
+  (scoreEndpoint ? '<p class="small">Your first daily total and a random round ID are saved for the shared chart. Typed answers stay here.</p>' : '') +
   '<p class="small">Small typos are forgiven. Tap the theatre to skip an animation. Relaxed mode on the start screen turns the timer off.</p>')
 
 const relaxedBox = $('#relaxed')
@@ -173,7 +232,7 @@ function board() {
   theatre.board(round.map((q, i) => {
     const e = entries[i], t = e.answer?.tier
     return {
-      topic: q.name, name: t?.name, color: t?.color, ink: t?.ink, miss: e.status === 'timeout' ? 'Walked out' : 'Referred',
+      topic: q.name, name: t?.name, color: t?.color, ink: t?.ink, miss: e.status === 'timeout' ? 'Woke up' : 'Referred',
       state: t ? 'done' : e.status ? 'miss' : i === current && (phase === 'ask' || phase === 'operating') ? 'now' : 'todo',
     }
   }))
@@ -186,6 +245,7 @@ function startTimer() {
   $('#timer').hidden = relaxed
   drawTimer()
 }
+document.addEventListener('visibilitychange', () => { timer.last = performance.now() })
 function drawTimer() {
   $('#timer i').style.transform = 'scaleX(' + timer.left / TIME + ')'
   $('#timer span').textContent = Math.ceil(timer.left) + 's'
@@ -193,7 +253,7 @@ function drawTimer() {
 }
 function clockFrame(now) {
   requestAnimationFrame(clockFrame)
-  const dt = (now - timer.last) / 1000
+  const dt = Math.max(0, now - timer.last) / 1000
   timer.last = now
   theatre.clock(timer.left, TIME, phase === 'ask' && !relaxed)
   if (!timer.running || modal.open || document.hidden) return
@@ -206,7 +266,9 @@ function clockFrame(now) {
 requestAnimationFrame(clockFrame)
 
 function total() { return entries.reduce((sum, e) => sum + (e.answer?.tier.points || 0), 0) }
+let scoreFrame
 function countScore() {
+  cancelAnimationFrame(scoreFrame)
   const from = shown, to = total(), begin = performance.now()
   shown = to
   const el = $('#score strong')
@@ -214,9 +276,9 @@ function countScore() {
   const step = now => {
     const p = Math.min(1, (now - begin) / 700)
     el.textContent = points(Math.round(from + (to - from) * (1 - (1 - p) ** 3)))
-    if (p < 1) requestAnimationFrame(step)
+    if (p < 1) scoreFrame = requestAnimationFrame(step)
   }
-  requestAnimationFrame(step)
+  scoreFrame = requestAnimationFrame(step)
   $('#score').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 500 })
 }
 
@@ -280,7 +342,7 @@ $('form').onsubmit = e => {
   const answer = matchAnswer(round[current], input.value)
   if (!answer) {
     if (!reducedMotion.matches) $('.input').animate([0, -6, 6, -4, 0].map(x => ({ transform: 'translateX(' + x + 'px)' })), { duration: 280 })
-    $('#error').textContent = input.value.trim() ? 'Check the spelling or try another answer.' : 'Type an answer first.'
+    $('#error').textContent = input.value.trim() ? 'That’s not on this list. Try another answer.' : 'Type an answer first.'
     if (input.value.trim()) theatre.fumble()
     input.focus()
     return
@@ -292,7 +354,7 @@ $('#skip').onclick = () => finish(null, 'skipped')
 const fast = () => { if (phase === 'operating') theatre.skip() }
 $('#fast').onclick = fast
 $('#world').onclick = fast
-addEventListener('keydown', e => { if (phase === 'operating' && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); fast() } })
+addEventListener('keydown', e => { if (!modal.open && !e.repeat && phase === 'operating' && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) { e.preventDefault(); fast() } })
 
 $('#hint').onclick = () => {
   const q = round[current]
@@ -328,7 +390,7 @@ function reveal(i) {
   } else {
     const timeout = e.status === 'timeout'
     head = '<div class="medal miss">' + icon(timeout ? 'clock' : 'skipIcon') + '</div><div><small>' + (timeout ? 'Out of time' : 'Case referred') + '</small><strong>' +
-      (timeout ? 'Patient walked out' : 'Sent elsewhere') + '</strong></div><b class="gain">+0</b>'
+      (timeout ? 'Patient woke up' : 'Sent elsewhere') + '</strong></div><b class="gain">+0</b>'
     body = '<p>A common answer was <strong>' + esc(q.answers[0][1]) + '</strong>. The rarest: <strong>' + rarest.map(esc).join(' or ') + '</strong>.</p>'
   }
   const el = $('#reveal')
@@ -363,12 +425,22 @@ function results() {
   dots(); board()
   theatre.idle()
   frame()
+  // Re-read before banking so another open tab can't count a replay.
+  try {
+    const stored = JSON.parse(localStorage.getItem('helix-career'))
+    if (stored && stored.lastDay >= career.lastDay) career = stored
+  } catch {}
   let gained = 0
-  if (career.lastDay !== day) {
+  const firstToday = career.lastDay == null || career.lastDay < day
+  if (firstToday) {
     gained = total()
     career.points += gained
     career.robots += entries.filter(e => e.answer?.tier === tiers.at(-1)).length
     career.lastDay = day
+    career.submission = scoreEndpoint ? {
+      token: Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join(''),
+      total: gained
+    } : null
     saveCareer()
   }
   const answered = entries.filter(e => e.answer)
@@ -377,18 +449,19 @@ function results() {
   sheet.innerHTML = '<div class="summary"><p class="when">' + icon('calendar') + dateLabel + ' · Theatre list</p>' +
     '<h2 class="total">' + points(total()) + ' <span>/ ' + points(maximum) + ' pts</span></h2>' +
     '<p class="lede">' + (best < 0 ? 'No operations this time. Try again for a rare answer.' :
-      answered.length + ' of ' + round.length + ' patients treated. Best: ' + badge(tiers[best])) + '</p></div>' +
+      answered.length + ' of ' + round.length + ' patients treated. Best: ' + badge(tiers[best])) + '</p><button class="comparison" aria-label="Score comparison and details"></button></div>' +
     '<div class="case-list"><h3>Case breakdown <small>Select a case to review</small></h3><ol class="schedule">' + entries.map((e, i) => {
       const t = e.answer?.tier
       return '<li><button data-i="' + i + '" aria-label="Case ' + (i + 1) + ', ' + esc(round[i].name) + ': ' + (t ? t.name + ', ' + t.points + ' points' : e.status === 'timeout' ? 'out of time' : 'referred') + '. Show answers">' +
         '<b>' + (i + 1) + '</b><span><strong>' + esc(round[i].name) + '</strong><small>' + esc(e.answer ? e.answer.label : round[i].topic) + '</small></span>' +
-        (t ? badge(t) : '<span class="badge ghost">' + (e.status === 'timeout' ? 'Walked out' : 'Referred') + '</span>') +
+        (t ? badge(t) : '<span class="badge ghost">' + (e.status === 'timeout' ? 'Woke up' : 'Referred') + '</span>') +
         '<i class="mini-case" style="--c:' + (t?.color || '#e7eeee') + ';--i:' + (t?.ink || '#52666a') + '">' +
         icon(t?.icon || (e.status === 'timeout' ? 'clock' : 'skipIcon')) + (t?.points || 0) + '</i></button></li>'
     }).join('') + '</ol></div>' +
-    '<div class="career">' + careerCard(gained) + '</div>' +
+    '<div class="career">' + careerCard(firstToday ? gained || undefined : 0) + '</div>' +
     '<div class="actions"><button id="share">' + icon('copy') + 'Copy</button><button class="primary" id="replay">' + icon('again') + 'Play again</button></div>' +
     '<p class="next">' + icon('clock') + 'New list in <span id="countdown"></span></p>'
+  comparison(total(), career.lastDay === day ? career.submission : null)
   enter($('#results'))
   clock()
   sheet.querySelectorAll('.schedule button').forEach(b => {
@@ -411,6 +484,11 @@ function clock() {
 setInterval(clock, 1000)
 
 function restart() {
+  if (Math.floor((Date.now() - Date.UTC(2026, 11, 13)) / 86400000) !== day) {
+    location.reload()
+    return
+  }
+  cancelAnimationFrame(scoreFrame)
   entries = round.map(() => ({}))
   shown = 0
   $('#score strong').textContent = '0'

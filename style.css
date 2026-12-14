@@ -464,3 +464,68 @@ textarea{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px soli
   #close{top:9px;right:8px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* A single summary with an expandable score comparison and career ladder. */
+.rank{width:100%;justify-content:flex-start;gap:6px}
+.rank svg{margin-left:auto;width:17px;height:17px;align-self:center;color:var(--teal)}
+.rank b{font-size:13px}
+.rank:hover strong{text-decoration:underline}
+.ladder{display:grid;gap:3px;list-style:none;padding:0;margin:0}
+.ladder li{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;font-size:14px}
+.ladder span:first-child{width:24px;text-align:center}
+.ladder span:last-child{margin-left:auto;font-size:13px;white-space:nowrap}
+.ladder [aria-current]{background:var(--teal);color:white}
+.comparison{display:grid;justify-content:stretch;width:100%;gap:6px;text-align:left;border:1px solid #c7e5df;border-radius:16px;padding:10px 14px;background:linear-gradient(160deg,#f1fbf8,#f9fcff)}
+.comparison:hover{border-color:#60ae9e}
+.curve-title{display:flex;align-items:center;gap:5px;font-size:14px}
+.curve-title span{margin-left:auto;color:var(--muted);font-size:12px;font-weight:550}
+.curve-title svg{width:16px;height:16px;color:var(--teal)}
+.curve{width:100%;height:auto;max-height:146px;stroke:none;font:700 12px DM,system-ui,sans-serif;display:block}
+.sheet{row-gap:clamp(9px,1.8cqh,18px)}
+.sheet .schedule button{padding-block:clamp(7px,1.45cqh,17px)}
+#results .lede{font-size:15px}
+@container game (height < 700px) {
+  .sheet{row-gap:8px}
+  .sheet .schedule button{padding-block:5px}
+  .summary{gap:6px}
+  .sheet .curve{max-height:96px}
+  .comparison{padding:6px 10px;gap:4px}
+}
+@container game (width < 760px) and (height >= 560px) {
+  .sheet{row-gap:9px}
+  .sheet .schedule button{padding-block:4px}
+  .sheet .comparison{padding:7px 9px}
+  .sheet .curve{max-height:108px}
+  #results .lede{font-size:14px}
+}
+@container game (width < 760px) and (height < 860px) and (height >= 760px) {
+  .sheet .schedule button{padding-block:3px}
+  .sheet .curve{max-height:92px}
+  .sheet .schedule small{display:none}
+}
+@container game (width < 760px) and (height >= 860px) and (height < 930px) {
+  .sheet .schedule button{padding-block:3px}
+  .sheet .curve{max-height:110px}
+}
+@container game (height < 560px) or ((width < 530px) and (height < 600px)){
+  .comparison{border-radius:10px;padding:5px 8px}
+  .curve-title{font-size:12px}
+  .curve-title span{font-size:11px}
+  .sheet .curve{max-height:72px}
+  .sheet{row-gap:5px;--gap:5px}
+  .sheet .summary{gap:4px}
+  .sheet .next{display:none}
+  #results .lede{font-size:13px}
+}
+@container game ((width >= 530px) and (height < 420px)) or ((height < 530px) and (width < 530px)){
+  .sheet .curve{display:none}
+  .sheet .comparison{padding:6px 8px}
+}
+@container game (height < 380px) or ((width >= 530px) and (height < 455px)){
+  #results .summary .lede{display:none}
+}
+@container game (width < 380px) or ((width < 735px) and (height < 560px)){
+  .rank small{display:none}
+  .sheet .rank strong{font-size:14px}
+  .sheet .career .small{font-size:11px}
+}
