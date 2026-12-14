@@ -1,6 +1,6 @@
 # Helix
 
-A seven-question medical trivia game. Rare answers power longer launches in a microscopic arena. Aim with a tap, click or arrow keys, then launch with the button or Space. Collect up to five nutrients per shot. Nutrients and knowledge points are scored separately.
+A daily medical trivia dive. Seven open-ended questions, 25 seconds each. Every correct answer counts, but rarer answers send your cell deeper into the body: Skin (10), Tissue (25), Bloodstream (50), Cell (75), Nucleus (100) and, for the one or two rarest answers, the Helix (150). After each dive the game reveals every accepted answer, and the results screen shows how deep each question went.
 
 ![Helix game board](previews/desktop.png)
 
@@ -16,10 +16,10 @@ No package installation, database or API keys are needed. The demo rotates the s
 
 ## Change the game
 
-- `index.html` and `style.css` define the controls, dialogs and responsive layout.
-- `demo.js` holds the prompts, answer aliases and fixed scoring tiers. Each row is one canonical answer followed by its aliases. Keep one or two distinct 150-point answers per question.
-- `helix.js` draws the cells and runs aiming, movement, bounces and nutrient collection.
-- `ui.js` manages round state, hints, sound, results and scorecard downloads. Show the full rarity spectrum only after all seven questions have been played or skipped.
+- `index.html` and `style.css` define the start screen, question card, reveal card, results and dialogs.
+- `demo.js` holds the prompts, answer aliases and the six layer tiers. Each row is one canonical answer followed by its aliases. Keep one or two distinct 150-point answers per question. Matching forgives one typo (two in long words) when only one answer is that close.
+- `helix.js` draws the body layers and runs the dive animation.
+- `ui.js` manages the timer, hints, sound, reveals, results and the copyable result line. Relaxed mode turns the timer off.
 - `previews/` contains the offline build and example screenshots. The repository also includes artwork and fonts from earlier designs.
 
 ## Verify and rebuild
@@ -31,4 +31,4 @@ node --test scoring.test.js
 python3 export.py
 ```
 
-For a manual check, submit a valid answer, aim, launch, and review the score. Check that an early review hides the spectrum, completing the round reveals it, and restarting clears both counters. Try a phone-sized screen and test the exported HTML offline.
+For a manual check, submit a rare answer and watch the dive, let the timer run out once, skip once and finish the round. Check that the results columns match the reveals and that Play again clears the score. Try a phone-sized screen and test the exported HTML offline.

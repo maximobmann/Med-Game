@@ -37,3 +37,19 @@ for (const question of samples) {
     assert.equal(matchAnswer(question, 'not in key'), null)
   })
 }
+
+test('every tier is a distinct layer with its own colour', () => {
+  assert.deepEqual(Array.from(tiers, t => t.name), ['Skin','Tissue','Bloodstream','Cell','Nucleus','Helix'])
+  assert.equal(new Set(Array.from(tiers, t => t.color)).size, tiers.length)
+})
+
+test('small typos are forgiven, ambiguous ones are not', () => {
+  const find = topic => samples.find(q => q.prompt.includes(topic))
+  assert.equal(matchAnswer(find('skull'), 'mandable').label, 'Mandible')
+  assert.equal(matchAnswer(find('skull'), 'mandable').corrected, true)
+  assert.equal(matchAnswer(find('pituitary'), 'oxytocn').label, 'Oxytocin')
+  assert.equal(matchAnswer(find('pituitary'), 'adrenocorticotropik hormone').label, 'Adrenocorticotropic hormone')
+  assert.equal(matchAnswer(find('statin'), 'flovastatin'), null)
+  assert.equal(matchAnswer(find('cranial'), 'cn 13'), null)
+  assert.equal(matchAnswer(find('skull'), 'Mandible').corrected, false)
+})

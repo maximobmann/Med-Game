@@ -15,8 +15,6 @@ def export():
     css = (root / "style.css").read_text()
     for font in ("dm.woff2",):
         css = css.replace(font, embed(font, "font/woff2"))
-    for sprite in ("studies.webp", "specimens.webp"):
-        css = css.replace(sprite, embed(sprite, "image/webp"))
     license_text = "\n".join((root / f).read_text() for f in ("FONT-LICENSE.txt",))
     html = html.replace('<link rel="stylesheet" href="style.css">',
                         f"<!--\n{license_text}\n-->\n<style>{css}</style>")

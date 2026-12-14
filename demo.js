@@ -1,12 +1,13 @@
 // Each row is one distinct answer [points, display name, ...accepted aliases].
 // The author chooses the score once per answer, independent of response volume.
+// Each tier is a layer of the body. Rarer answers send the cell deeper.
 const tiers = [
-  { name: 'Baseline',    points: 10,  color: '#086e5e' },
-  { name: 'Variant',     points: 25,  color: '#086e5e' },
-  { name: 'Outlier',     points: 50,  color: '#086e5e' },
-  { name: 'Anomaly',     points: 75,  color: '#086e5e' },
-  { name: 'Enigma',      points: 100, color: '#086e5e' },
-  { name: 'Singularity', points: 150, color: '#086e5e' },
+  { name: 'Skin',        points: 10,  color: '#f08a64', ink: '#3d1406', note: 'The answers most people think of first.' },
+  { name: 'Tissue',      points: 25,  color: '#d9466c', ink: '#ffffff', note: 'Familiar, but a step past the obvious.' },
+  { name: 'Bloodstream', points: 50,  color: '#b3163b', ink: '#ffffff', note: 'Less common answers that take real recall.' },
+  { name: 'Cell',        points: 75,  color: '#7c4dea', ink: '#ffffff', note: 'Specialist knowledge.' },
+  { name: 'Nucleus',     points: 100, color: '#2f62e0', ink: '#ffffff', note: 'Unusual details few players reach.' },
+  { name: 'Helix',       points: 150, color: '#f6b72a', ink: '#2e1d00', note: 'Only one or two answers per question reach the helix.' },
 ]
 
 const samples = [
@@ -99,12 +100,41 @@ function normalize(question, text) {
   return value.replace(/[\s-]+/g, '')
 }
 
+function distance(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i]
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    }
+    previous = row
+  }
+  return previous[b.length]
+}
+
+// Exact names first. Then forgive one typo (two in long words) when only one answer is that close.
 function matchAnswer(question, text) {
   const key = normalize(question, text)
-  const row = question.answers.find(([, ...names]) => names.some(name => normalize(question, name) === key))
+  if (!key) return null
+  let row = question.answers.find(([, ...names]) => names.some(name => normalize(question, name) === key))
+  let corrected = false
+  if (!row && key.length >= 5 && /^[a-z]+$/.test(key)) {
+    let closest = key.length >= 9 ? 3 : 2, found = []
+    for (const answer of question.answers) {
+      for (const name of answer.slice(1)) {
+        const other = normalize(question, name)
+        if (other.length < 5) continue
+        const d = distance(key, other)
+        if (d < closest) { closest = d; found = [answer] }
+        else if (d === closest && !found.includes(answer)) found.push(answer)
+      }
+    }
+    if (found.length === 1) { row = found[0]; corrected = true }
+  }
   if (!row) return null
   const [points, label] = row
-  return { label, tier: tiers.find(tier => tier.points === points) }
+  return { label, tier: tiers.find(tier => tier.points === points), corrected }
 }
 
 function tierSize(question, tier) {
