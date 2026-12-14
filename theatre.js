@@ -5,6 +5,8 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const theatre = (() => {
   const canvas = document.getElementById('world')
   const ctx = canvas.getContext('2d')
+  const scenery = document.getElementById('scenery')
+  const back = scenery.getContext('2d')
   const PI = Math.PI, TAU = 2 * PI, YAW = PI / 4, PITCH = Math.atan(Math.SQRT1_2)
   const FONT = 'DM, system-ui, sans-serif'
 
@@ -16,6 +18,7 @@ const theatre = (() => {
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
   const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k]
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
   const len = a => Math.hypot(a[0], a[1], a[2])
   const norm = a => mul(a, 1 / (len(a) || 1))
   const inOut = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
@@ -43,18 +46,22 @@ const theatre = (() => {
     return 'rgba(' + (Math.min(255, c[0] * f) | 0) + ',' + (Math.min(255, c[1] * f) | 0) + ',' + (Math.min(255, c[2] * f * 1.015) | 0) + ',' + a + ')'
   }
   const LIGHT = norm([.5, .14, .86])
+  const paint = createPaint(ctx, tone, FONT)
+  const figures = createFigures(paint)
+  const equipment = createEquipment(paint)
+  const room = createRoom(createPaint(back, tone, FONT))
   const lit = n => (.55 + .45 * Math.max(0, dot(n, LIGHT))) / (.55 + .45 * LIGHT[2])
 
   // ---------- camera ----------
-  const ROOM = [8, 7.6, 1.6]
-  const cam = { yaw: YAW, s: 40, f: [...ROOM], cy: .55 }
+  const ROOM = [8, 8, 2.55]
+  const cam = { yaw: YAW, s: 40, f: [...ROOM], cx: .5, cy: .5 }
   let W = 300, H = 300, dpr = 1, cs = 1, sn = 0, ox = 0, oy = 0, V = [0, 0, 1], LX = 0, LY = -1
   const cp = Math.cos(PITCH), sp = Math.sin(PITCH)
-  let free = null, fit = 40
+  let free = null, fit = 40, reframe = true
 
   function setCamera() {
     cs = Math.cos(cam.yaw); sn = Math.sin(cam.yaw)
-    ox = W / 2; oy = H * cam.cy
+    ox = W * cam.cx; oy = H * cam.cy
     V = [sn * cp, cs * cp, sp]
     LX = LIGHT[0] * cs - LIGHT[1] * sn; LY = (LIGHT[0] * sn + LIGHT[1] * cs) * sp - LIGHT[2] * cp
     const l = Math.hypot(LX, LY); LX /= l; LY /= l
@@ -67,14 +74,14 @@ const theatre = (() => {
   const faces = n => dot(n, V) > 1e-3
 
   // ---------- canvas helpers ----------
-  function path(pts) {
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1])
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
-    ctx.closePath()
+  function path(pts, g = ctx) {
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1])
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1])
+    g.closePath()
   }
-  function fill(pts, style, seam = true) {
-    path(pts); ctx.fillStyle = style; ctx.fill()
-    if (seam) { ctx.strokeStyle = style; ctx.lineWidth = .7; ctx.stroke() }
+  function fill(pts, style, seam = true, g = ctx) {
+    path(pts, g); g.fillStyle = style; g.fill()
+    if (seam) { g.strokeStyle = style; g.lineWidth = .7; g.stroke() }
   }
   function line(a, b, style, w, cap = 'round', g = ctx) {
     g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1])
@@ -85,12 +92,12 @@ const theatre = (() => {
   }
   function disc(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, TAU) }
   // Draw 2D content on a plane in the world: local x follows ex, local y follows ey.
-  function mapTo(O, ex, ey, draw) {
+  function mapTo(O, ex, ey, draw, g = ctx) {
     const o = Pv(O), a = Pv(add(O, ex)), b = Pv(add(O, ey))
-    ctx.save()
-    ctx.setTransform(dpr * (a[0] - o[0]), dpr * (a[1] - o[1]), dpr * (b[0] - o[0]), dpr * (b[1] - o[1]), dpr * o[0], dpr * o[1])
-    draw(ctx)
-    ctx.restore()
+    g.save()
+    g.setTransform(dpr * (a[0] - o[0]), dpr * (a[1] - o[1]), dpr * (b[0] - o[0]), dpr * (b[1] - o[1]), dpr * o[0], dpr * o[1])
+    draw(g)
+    g.restore()
   }
   const ccw = pts => {
     const c = pts.reduce((s, p) => [s[0] + p[0] / pts.length, s[1] + p[1] / pts.length], [0, 0])
@@ -101,7 +108,7 @@ const theatre = (() => {
   // Every solid is an axis-aligned bounding box plus a draw function. Boxes that overlap on screen
   // are ordered by a separating axis; anything still tied falls back to centre depth.
   // Boxes separated along two axes that disagree cannot really overlap on screen, so they get no order.
-  let items = [], shadows = [], cycles = 0
+  let items = [], shadows = []
   function put(min, max, draw, bias = 0, flat = false) { const it = { min, max, draw, bias, flat }; items.push(it); return it }
   // Several solids that sort as one unit (a person's body, one arm and its instrument).
   function group(fn, bias = 0, flat = false, alpha = 1) {
@@ -116,9 +123,10 @@ const theatre = (() => {
     return put(min, max, () => {
       for (const it of inner) it.d = (it.min[0] + it.max[0]) / 2 * V[0] + (it.min[1] + it.max[1]) / 2 * V[1] + (it.min[2] + it.max[2]) / 2 * V[2] + it.bias
       inner.sort((a, b) => a.d - b.d)
-      if (alpha < 1) ctx.globalAlpha = alpha
+      const opacity = ctx.globalAlpha
+      if (alpha < 1) ctx.globalAlpha = opacity * alpha
       for (const it of inner) it.draw()
-      ctx.globalAlpha = 1
+      if (alpha < 1) ctx.globalAlpha = opacity
     }, bias, flat)
   }
   function behind(a, b) {
@@ -131,9 +139,7 @@ const theatre = (() => {
       if (v && vote && v !== vote) return 0
       vote ||= v
     }
-    if (vote) return vote
-    if (b.over === a) return 1
-    if (a.over === b) return -1
+    if (vote) return vote * 2
     // two parts of a person: compare how far in front they are, ignoring height
     if (a.flat && b.flat) return a.h <= b.h ? 1 : -1
     return a.d <= b.d ? 1 : -1
@@ -162,24 +168,42 @@ const theatre = (() => {
         if (s[1] < y0) y0 = s[1]; if (s[1] > y1) y1 = s[1]
       }
       it.r = [x0, y0, x1, y1]
+      if (x1 < -2 || x0 > W + 2 || y1 < -2 || y0 > H + 2) { it.culled = true; continue }
       it.hull = convex(corners)
       it.d = (it.min[0] + it.max[0]) / 2 * V[0] + (it.min[1] + it.max[1]) / 2 * V[1] + (it.min[2] + it.max[2]) / 2 * V[2] + it.bias
       it.h = (it.min[0] + it.max[0]) / 2 * V[0] + (it.min[1] + it.max[1]) / 2 * V[1]
       it.before = []; it.seen = false
     }
-    items.sort((a, b) => a.d - b.d)
+    items = items.filter(it => !it.culled).sort((a, b) => a.d - b.d)
+    const ties = []
     for (let i = 0; i < items.length; i++) {
       const a = items[i]
       for (let j = i + 1; j < items.length; j++) {
         const b = items[j]
         if (a.r[2] <= b.r[0] || b.r[2] <= a.r[0] || a.r[3] <= b.r[1] || b.r[3] <= a.r[1] || apart(a.hull, b.hull)) continue
         const v = behind(a, b)
-        if (v > 0) b.before.push(a); else if (v < 0) a.before.push(b)
+        if (v === 2) b.before.push(a)
+        else if (v === -2) a.before.push(b)
+        else if (v) ties.push(v > 0 ? [a, b] : [b, a])
       }
+    }
+    // Centre depths are only estimates for intersecting bounds. Do not let
+    // them invert a known order, e.g. draw the mattress over the patient
+    // because an elbow is touching the edge of the bed.
+    let mark = 0
+    function dependsOn(a, b) {
+      if (a === b) return true
+      if (a.mark === mark) return false
+      a.mark = mark
+      for (const it of a.before) if (dependsOn(it, b)) return true
+      return false
+    }
+    for (const [a, b] of ties) {
+      mark++
+      if (!dependsOn(a, b)) b.before.push(a)
     }
     const out = []
     const visit = it => {
-      if (it.seen === 1) cycles++
       if (it.seen) return
       it.seen = 1
       for (const b of it.before) visit(b)
@@ -207,7 +231,7 @@ const theatre = (() => {
     } else pts = [[x, y], [x + w, y], [x + w, y + d], [x, y + d]]
     prism(pts, z, z + h, color, o)
   }
-  function drawPrism(pts, z0, z1, color, o = {}) {
+  function drawPrism(pts, z0, z1, color, o = {}, g = ctx) {
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length]
       const n = norm([b[1] - a[1], a[0] - b[0], 0])
@@ -216,17 +240,17 @@ const theatre = (() => {
       const f = lit(n) * (o.shade || 1)
       let style = tone(o.side || color, f)
       if (z1 - z0 > 1 && !o.flat) {
-        style = ctx.createLinearGradient(q[0][0], q[0][1], q[3][0], q[3][1])
+        style = g.createLinearGradient(q[0][0], q[0][1], q[3][0], q[3][1])
         style.addColorStop(0, tone(o.side || color, f * .86)); style.addColorStop(.45, tone(o.side || color, f))
       }
-      fill(q, style)
+      fill(q, style, true, g)
       o.face?.(i, b, a, z0, z1, f)
     }
     if (o.noTop) return
     const top = pts.map(p => P(p[0], p[1], z1))
-    fill(top, tone(o.top || color, o.topShade || 1))
+    fill(top, tone(o.top || color, o.topShade || 1), true, g)
     o.lid?.(pts, z1)
-    if (!o.flat) { path(top); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = .8; ctx.stroke() }
+    if (!o.flat) { path(top, g); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = .8; g.stroke() }
   }
   function cyl(x, y, z, r, h, color, o = {}) {
     put([x - r, y - r, z], [x + r, y + r, z + h], () => {
@@ -269,6 +293,16 @@ const theatre = (() => {
       [Math.max(a[0], b[0]) + r, Math.max(a[1], b[1]) + r, Math.max(a[2], b[2]) + r],
       () => drawRod(Pv(a), Pv(b), r * cam.s, color, o), o.bias)
   }
+  // A suspended hose or lead. Curved control points live in the room, so
+  // the same joints line up in stills, in close-up and during the orbit.
+  function cable(a, b, c, d, r, color, options = {}) {
+    const pts = [], count = cam.s > 48 ? 16 : 10
+    for (let i = 0; i <= count; i++) {
+      const t = i / count, u = 1 - t
+      pts.push(a.map((x, j) => x * u ** 3 + 3 * t * u * (b[j] * u + c[j] * t) + d[j] * t ** 3))
+    }
+    tube(pts, r, color, options)
+  }
   function tube(pts, r, color, o = {}) {
     const min = [1e9, 1e9, 1e9], max = [-1e9, -1e9, -1e9]
     for (const p of pts) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], p[k] - r); max[k] = Math.max(max[k], p[k] + r) }
@@ -278,39 +312,26 @@ const theatre = (() => {
       for (let i = 1; i < s.length; i++) ctx.lineTo(s[i][0], s[i][1])
       ctx.lineJoin = 'round'; ctx.lineCap = 'round'
       ctx.strokeStyle = tone(color, .82, o.alpha ?? 1); ctx.lineWidth = r * 2 * cam.s; ctx.stroke()
-      if (o.rib) {
-        ctx.setLineDash([1.2, r * cam.s * .9]); ctx.strokeStyle = tone(color, .66, o.alpha ?? 1); ctx.stroke(); ctx.setLineDash([])
+      if (o.rib && r * cam.s > 1.2) {
+        ctx.setLineDash([r * cam.s * .25, r * cam.s * .57]); ctx.strokeStyle = tone(color, .64, o.alpha ?? 1); ctx.stroke(); ctx.setLineDash([])
       }
       ctx.strokeStyle = tone(color, 1.1, o.alpha ?? 1); ctx.lineWidth = r * .7 * cam.s
       ctx.translate(LX * r * .35 * cam.s, LY * r * .35 * cam.s); ctx.stroke(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }, o.bias)
   }
-  // A lying half-cylinder along x, optionally pitched up around a pivot (used for the patient's torso).
-  function hump(x0, x1, yc, zb, ry, rz, color, o = {}) {
-    const a = o.ang || 0, piv = o.pivot ?? x1, ca = Math.cos(a), sa = Math.sin(a)
-    const T = (x, y, z) => { const dx = x - piv, dz = z - zb; return [piv + dx * ca + dz * sa, y, zb - dx * sa + dz * ca] }
-    const R = n => [n[0] * ca + n[2] * sa, n[1], -n[0] * sa + n[2] * ca]
-    const N = 10, prof = []
-    for (let i = 0; i <= N; i++) { const t = PI * i / N; prof.push([yc + ry * Math.cos(t), zb + rz * Math.sin(t)]) }
-    const corners = [T(x0, yc - ry, zb), T(x1, yc + ry, zb), T(x0, yc, zb + rz), T(x1, yc, zb + rz)]
-    const min = [Math.min(...corners.map(p => p[0])), yc - ry, Math.min(...corners.map(p => p[2]))]
-    const max = [Math.max(...corners.map(p => p[0])), yc + ry, Math.max(...corners.map(p => p[2]))]
-    put(min, max, () => {
-      for (let i = 0; i < N; i++) {
-        const t = PI * (i + .5) / N, n = R(norm([0, Math.cos(t) / ry, Math.sin(t) / rz]))
-        if (!faces(n)) continue
-        const [y0, z0] = prof[i], [y1, z1] = prof[i + 1]
-        fill([T(x0, y0, z0), T(x1, y0, z0), T(x1, y1, z1), T(x0, y1, z1)].map(Pv), tone(color, lit(n)))
+  // Rounded corners in plan, useful for cushions and moulded equipment.
+  function softBox(x, y, z, w, d, h, color, radius, options = {}) {
+    const r = Math.min(radius, w / 2, d / 2)
+    const pts = []
+    for (const [cx, cy, corner] of [[w - r, r, -1], [w - r, d - r, 0], [r, d - r, 1], [r, r, 2]]) {
+      for (let i = 0; i <= 4; i++) {
+        const a = (corner + i / 4) * PI / 2
+        pts.push([x + cx + r * Math.cos(a), y + cy + r * Math.sin(a)])
       }
-      for (const [x, s] of [[x0, -1], [x1, 1]]) {
-        const n = R([s, 0, 0])
-        if (faces(n)) fill(prof.map(([y, z]) => Pv(T(x, y, z))), tone(o.end || color, lit(n)))
-      }
-      const n = R([0, 0, -1])
-      if (faces(n)) fill([T(x0, yc - ry, zb), T(x1, yc - ry, zb), T(x1, yc + ry, zb), T(x0, yc + ry, zb)].map(Pv), tone(color, lit(n) * .8))
-    }, o.bias)
-    return T
+    }
+    prism(pts, z, z + h, color, options)
   }
+
   function shadow(x, y, rx, ry, a = .2) {
     shadows.push(() => mapTo([x, y, .004], [rx, 0, 0], [0, ry, 0], g => {
       const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1)
@@ -326,10 +347,10 @@ const theatre = (() => {
 
   // ---------- the cases ----------
   const SITES = {
-    head: { p: [4.7, 8, 3.27], u: [0, 1], s: .5, zoom: 1.2, surgeon: [5.15, 6.05, PI / 2], assistant: [7.25, 6.05, PI / 2], scope: [3.4, 4.1] },
+    head: { p: [4.705, 8, 3.312], u: [0, 1], s: .5, zoom: 1.2, surgeon: [5.15, 6.05, PI / 2], assistant: [7.25, 6.05, PI / 2], scope: [3.4, 4.1] },
     chest: { p: [6.2, 8, 2.92], u: [1, 0], s: .9, window: true, surgeon: [6.6, 6.05, PI / 2], assistant: [8.7, 6.05, PI / 2], scope: [4.9, 4.1] },
     abdomen: { p: [8.15, 8, 2.83], u: [1, 0], s: .9, window: true, surgeon: [8.25, 6.05, PI / 2], assistant: [10.35, 6.05, PI / 2], scope: [6.5, 4.1] },
-    arm: { p: [7.0, 10.35, 2.48], u: [0, 1], s: .55, zoom: 1.1, surgeon: [5.75, 10.6, -.2], assistant: [8.6, 6.05, PI / 2], scope: [4.6, 13.2], lamp: [.9, -.3] },
+    arm: { p: [7.0, 10.35, 2.469], u: [0, 1], s: .55, zoom: 1.1, surgeon: [5.75, 10.6, -.2], assistant: [8.6, 6.05, PI / 2], scope: [4.6, 13.2] },
   }
   const CREW = {
     surgeon: { gown: '#5b92cf', pants: '#4a7fb8', cap: '#2f5f99', mask: '#d3e9f4', skin: '#d9a37e', glove: '#efdcb9', phase: 0 },
@@ -338,6 +359,8 @@ const theatre = (() => {
     anaes: { gown: '#3d5785', pants: '#334a72', cap: '#f6b72a', mask: '#d7eef0', skin: '#b97a56', glove: '#9b8ae0', phase: 3.4 },
   }
   const TRAY = [12.25, 6.65, 3.1]
+  const IV = [5.68, 12.4, 4.96]
+  const drip = add(IV, [.28, 0, -1.12])
   const CONSOLE = [8.6, 4.25]
   const XRAY = { skull: 'skull', brain: 'skull', pituitary: 'skull', capsule: 'chest', molecule: 'pelvis', citrus: 'pelvis', wrist: 'hand' }
   const SITE_OF = { skull: 'head', brain: 'head', pituitary: 'head', capsule: 'chest', molecule: 'abdomen', citrus: 'abdomen', wrist: 'arm' }
@@ -346,8 +369,8 @@ const theatre = (() => {
   let act = null, held = null, fumbleAt = -1e9, now = 0
   let rows = [], clockLeft = 25, clockTotal = 25, clockOn = false
   let parts = [], S = null
-  const lampAim = [...ROOM], lampOff = [.75, .75]
-  let lampPower = 0
+  const lampHome = [6.12, 8, 2.92], lampAim = [...lampHome], lampHead = [6.16, 9.01, 6.9]
+  let lampPower = .63
 
   // A point on the operating site: u along the wound, v across it, in hundredths of a world unit.
   const at = (u, v = 0, dz = 0) => [
@@ -359,15 +382,23 @@ const theatre = (() => {
     const d = norm([who.x - tip[0], who.y - tip[1], 0])
     return add(tip, [d[0] * reach, d[1] * reach, up])
   }
-  const hold = (who, side, p, w = 1, tool = null) => { who[side] = { p, w }; if (tool) who[side + 'Tool'] = tool }
+  function hold(who, side, p, w = 1, tool = null) {
+    if (tool) {
+      // The two handles approach from the sides, even where the tips meet.
+      const dx = side === 'lh' ? -.205 : .205
+      p = add(p, [Math.sin(who.face) * dx, -Math.cos(who.face) * dx, dx * .19])
+      who[side + 'Tool'] = tool
+    }
+    who[side] = { p, w }
+  }
 
   function staff(name) {
-    const base = name === 'nurse' ? [12.95, 4.95, 1.89] : name === 'anaes' ? [3.15, 9.85, -.86] : site[name]
+    const base = name === 'nurse' ? [12.95, 4.95, 1.89] : name === 'anaes' ? [3.05, 9.1, -.66] : site[name]
     return { ...CREW[name], name, x: base[0], y: base[1], face: base[2], lean: 0, step: 0, bob: 0 }
   }
   function fresh() {
     return {
-      light: 1, lamp: phase === 'idle' ? [8.4, 8, 2.4] : site.p, lampOn: phase === 'idle' ? .55 : 1,
+      light: 1, lamp: phase === 'idle' ? lampHome : site.p, lampOn: phase === 'idle' ? .63 : 1,
       zoom: null, yaw: null, lift: 0,
       surgeon: staff('surgeon'), assistant: staff('assistant'), nurse: staff('nurse'), anaes: staff('anaes'),
       wound: { marker: phase === 'idle' ? 0 : 1, cut: 0, jag: 0, glow: -1, open: 0, frame: 0, inside: 0, stitches: 0, staples: 0, scar: 0, fine: 0, gold: 0, star: 0, plasters: 0, bandage: 0, squash: 1 },
@@ -522,7 +553,7 @@ const theatre = (() => {
         const dir = walk < 1 && walk > 0 ? Math.atan2(pos[1] - (walk < .5 ? from[1] : mid[1]), pos[0] - (walk < .5 ? from[0] : mid[0])) : -PI / 2
         s.x = pos[0]; s.y = pos[1]
         s.face = walk <= 0 ? s.face : walk >= 1 ? -PI / 2 : dir
-        s.step = walk * 14; s.bob = Math.abs(Math.sin(walk * 14)) * .05 * (walk > 0 && walk < 1)
+        s.step = walk * 4 * PI; s.bob = Math.abs(Math.sin(s.step)) * .055
         if (walk >= 1) {
           s.lean = .7
           const pulse = Math.sin(t / 120) * .03
@@ -656,25 +687,6 @@ const theatre = (() => {
     const n = norm(sub(bend, mul(u, dot(bend, u))))
     return [add(add(s, mul(u, x)), mul(n, y)), h]
   }
-  function face(c, R, o, fx, fy) {
-    const sx = fx * cs - fy * sn, toward = fx * V[0] + fy * V[1]
-    ctx.save(); disc(ctx, c[0], c[1], R); ctx.clip()
-    ctx.fillStyle = tone(o.cap); ctx.beginPath()
-    ctx.ellipse(c[0] - sx * R * .2, c[1] - R * .62, R * 1.3, R * .78, 0, 0, TAU); ctx.fill()
-    if (o.name === 'nurse') { // a patterned cap
-      ctx.fillStyle = 'rgba(255,255,255,.55)'
-      for (const [dx, dy] of [[-.5, -.55], [.1, -.75], [.55, -.45], [-.1, -.35]]) { disc(ctx, c[0] + dx * R, c[1] + dy * R, R * .09); ctx.fill() }
-    }
-    if (toward > -.2) {
-      const px = c[0] + sx * R * .55, py = c[1] + R * .1, ex = (-fy * cs - fx * sn) * R * .27
-      ctx.fillStyle = tone(o.mask); ctx.beginPath(); ctx.ellipse(px, py + R * .46, R * .7, R * .42, 0, 0, TAU); ctx.fill()
-      ctx.strokeStyle = tone(o.mask, .8); ctx.lineWidth = Math.max(.6, R * .05)
-      for (const k of [.36, .5]) { ctx.beginPath(); ctx.moveTo(px - R * .5, py + R * k); ctx.lineTo(px + R * .5, py + R * k); ctx.stroke() }
-      ctx.fillStyle = '#1f2d33'
-      for (const s of [-1, 1]) { disc(ctx, px + ex * s, py - R * .04, Math.max(.8, R * .075)); ctx.fill() }
-    }
-    ctx.restore()
-  }
   function drawTool(hand, t) {
     const tip = t.tip
     switch (t.kind) {
@@ -725,109 +737,296 @@ const theatre = (() => {
     const nearer = o.x * V[0] + o.y * V[1] > site.p[0] * V[0] + site.p[1] * V[1] + .3
     return inside && nearer ? .3 : 1
   }
+  // Each bone has two endpoints in world space and a tapered outline.
+  // Keep it as one sortable item even when seen nearly end-on.
+  function segment(a, b, r0, r1, color, trim = '', bias = 0) {
+    const min = a.map((v, i) => Math.min(v - r0, b[i] - r1))
+    const max = a.map((v, i) => Math.max(v + r0, b[i] + r1))
+    put(min, max, () => {
+      figures.sleeve(Pv(a), Pv(b), r0 * cam.s, r1 * cam.s, color, dot(sub(b, a), V) * cam.s, trim)
+    }, bias)
+  }
+
   function person(o) {
     const fx = Math.cos(o.face), fy = Math.sin(o.face), px = -fy, py = fx
-    const alpha = ghosted(o)
-    const bob = o.bob + Math.sin(now / 900 + o.phase) * .015, lean = o.lean
-    shadow(o.x, o.y, .78, .78, .22)
-    const cx = o.x + fx * lean * .28, cy = o.y + fy * lean * .28
-    // the body sorts at shoulder height so arms in front of it draw over it
+    const alpha = ghosted(o), az = cam.yaw + o.face - PI / 2
+    const anaes = o.name === 'anaes', nurse = o.name === 'nurse'
+    const q = now / 1000 + o.phase
+    const height = nurse ? -.16 : o.name === 'assistant' ? -.085 : anaes ? .01 : .07
+    const bob = o.bob + Math.sin(q * 1.85) * .021
+    const task = Math.max(o.lh?.w || 0, o.rh?.w || 0)
+    const reach = !nurse && !anaes && act && !S.robot && !S.shrug && !S.monitor.alarm ? task : 0
+    const lean = clamp(o.lean + reach * .56 + .1 + .04 * Math.sin(q * 1.23))
+    const part = (side, forward, z) => [o.x + px * side + fx * forward, o.y + py * side + fy * forward, z]
+    const shoulderZ = 3.32 + bob + height - .18 * lean
+    const chest = part(0, .34 * lean, shoulderZ)
+    const hem = part(0, 0, 1.73 + height * .3 + bob * .3)
+    const head = part(0, .12 + .56 * lean, shoulderZ + .748 - .13 * lean)
+    const focus = Math.atan2(site.p[1] - o.y, site.p[0] - o.x) - o.face
+    const glance = clamp(Math.atan2(Math.sin(focus), Math.cos(focus)), -.42, .42)
+    const look = az + (S.robot || o.step ? 0 : glance * .58) + .065 * Math.sin(q * 1.6)
+    const blink = clamp(Math.abs(((q + 1) % (3.8 + o.phase * .27)) - 1.7) * 13)
+    shadow(o.x, o.y, 1.02, .92, .28)
+
     const body = group(() => {
       for (const s of [-1, 1]) {
-        const sw = Math.sin(o.step) * s * .3
-        const lx = o.x + px * s * .2 + fx * sw, ly = o.y + py * s * .2 + fy * sw
-        cyl(lx, ly, 0, .2, .2, '#a9cde3', { n: 8 })
-        cyl(lx, ly, .2, .17, 1.75 + bob, o.pants, { n: 8 })
+        const stride = Math.sin(o.step) * s, lift = o.step ? Math.max(0, -Math.cos(o.step) * s) * Math.sin(o.step / 4) : 0
+        const hip = part(s * .215, 0, 1.98 + bob)
+        const foot = part(s * .272, s * .095 + stride * .41, .16 + lift * .23)
+        const ankle = add(foot, [0, 0, .145])
+        const knee = add(mixP(hip, ankle, .52), [fx * (.08 + lift * .22), fy * (.08 + lift * .22), 0])
+        shadow(foot[0], foot[1], .51, .48, .34 - lift * .23)
+        segment(hip, knee, .229, .195, o.pants)
+        segment(knee, ankle, .195, .174, o.pants, '#ffffff4a')
+        put(sub(foot, [.22, .22, .12]), add(foot, [.22, .22, .15]), () =>
+          figures.clog(Pv(foot), cam.s, az + s * .17, '#dcebf2'), .06)
       }
-      cyl(o.x, o.y, 1.85 + bob, .5, 1.5, o.gown)
-      ball([cx, cy, 3.35 + bob - lean * .08], .5, o.gown)
-      const head = [cx + fx * lean * .26, cy + fy * lean * .26, 4.1 + bob - lean * .22]
-      ball(head, .33, o.skin, { paint: (c, R) => face(c, R, o, fx, fy) })
-    }, sp * 1.2, true, alpha)
-    const toward = fx * V[0] + fy * V[1] > -.1
+      put(sub(hem, [.52, .52, 0]), add(chest, [.52, .52, .27]), () =>
+        figures.scrubs(Pv(hem), Pv(chest), cam.s, o, az))
+      segment(add(chest, [0, 0, .19]), mixP(chest, head, .52), .192, .184, o.skin)
+    }, .1, true, alpha)
+    // Only the waist touches the bed. A leaning head and arms must not pull
+    // the whole figure in front of a nearer surface in the painter's order.
+    for (let k = 0; k < 2; k++) {
+      const center = k ? o.y : o.x
+      body.min[k] = center - .5
+      body.max[k] = center + .5
+    }
+    group(() => {
+      const r = nurse ? .488 : .466
+      put(sub(head, [r, r, r]), add(head, [r, r, r]), () =>
+        figures.staffHead(Pv(head), cam.s * r, o, look, .042 + .11 * lean, blink), .1)
+    }, 0, false, alpha)
+
     for (const [side, key] of [[1, 'lh'], [-1, 'rh']]) {
-      const arm = group(() => {
-      const sh = [cx + px * side * .44, cy + py * side * .44, 3.42 + bob - lean * .08]
-      const rest = o.name === 'surgeon' || o.name === 'assistant'
-        ? [cx + fx * .5 + px * side * .2, cy + fy * .5 + py * side * .2, 3.5 + bob]
-        : [cx + fx * .36 + px * side * .4, cy + fy * .36 + py * side * .4, 2.5 + bob]
-      const want = o[key] ? mixP(rest, o[key].p, clamp(o[key].w)) : rest
-      const [el, hand] = ik(sh, want, 1.02, 1.02, [px * side * .6, py * side * .6, -1])
-      rod(sh, el, .15, o.gown, { dark: .72 })
-      rod(el, hand, .13, o.gown, { dark: .72 })
-      ball(hand, .12, o.glove)
+      const sh = part(side * (nurse ? .432 : .473), .34 * lean, shoulderZ - .04)
+      const sway = Math.sin(q * 2 + side) * .025
+      const open = nurse || anaes
+      const rest = part(side * (open ? .39 : .245), .34 * lean + (open ? .58 : .775) + sway,
+        shoulderZ - (open ? .76 : .49) + .05 * side + sway)
+      const target = o[key] ? mixP(rest, o[key].p, clamp(o[key].w)) : rest
+      const bend = [px * side * .395 - fx * .23, py * side * .395 - fy * .23, -1]
+      const [el, hand] = ik(sh, target, .82, .852, bend)
       const tool = o[key + 'Tool']
-      if (tool && o[key].w > .6) drawTool(hand, tool)
-      }, 0, true, alpha)
-      if (toward) arm.over = body; else body.over = arm
+      const wrist = mixP(el, hand, .838)
+      group(() => segment(sh, el, .199, .166, o.gown), .04, true, alpha)
+      group(() => segment(el, wrist, .171, .117, o.gown, '#ecf8ffca'), .18, true, alpha)
+      group(() => {
+        if (tool && o[key].w > .6) drawTool(hand, tool)
+        put(sub(hand, [.15, .15, .15]), add(hand, [.15, .15, .15]), () =>
+          figures.glove(Pv(hand), Pv(el), .132 * cam.s, o.glove, side, !!tool), .08)
+      }, tool ? .7 : .12, false, alpha)
     }
   }
 
   // ---------- the patient and the table ----------
   const breath = () => Math.sin(now / 1000 * TAU / 3.6) * .5 + .5
-  function patient() {
-    const p = S.patient, br = breath()
-    shadow(8.2, 8, 5.2, 1.9, .26)
-    box(7.25, 7.35, 0, 2.3, 1.3, .22, '#5d6b70')
-    box(7.85, 7.65, .22, 1.1, .7, 1.35, '#aeb9bd')
-    box(4.0, 6.85, 1.57, 8.4, 2.3, .26, '#c9d2d5')
-    box(4.05, 6.9, 1.83, 1.4, 2.2, .22, '#33454b')
-    box(4.12, 7.32, 2.05, 1.2, 1.36, .2, '#f4f7f8')
-    box(5.3, 6.62, 1.5, 7.3, 2.76, .92, '#3a948b', {
-      lid: (pts, z) => mapTo([5.3, 6.62, z], [.01, 0, 0], [0, .01, 0], g => {
-        g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 3
-        for (const y of [40, 236]) { g.beginPath(); g.moveTo(10, y); g.lineTo(720, y); g.stroke() }
-        g.strokeStyle = 'rgba(0,40,40,.12)'
-        for (const x of [380, 560]) { g.beginPath(); g.moveTo(x, 20); g.quadraticCurveTo(x + 30, 138, x - 10, 256); g.stroke() }
+  function patientArm(T, sit, wave) {
+    softBox(6.53, 9.16, 1.89, .92, 2.37, .105, '#c5d6e3', .09)
+    softBox(6.57, 9.19, 2, .84, 2.29, .085, '#344d59', .09)
+    const shoulder = T(5.8, 8.75, 2.46)
+    const lift = Math.sin(now / 148) * .33 * wave
+    const elbow = mixP([6.95, 9.55, 2.323], add(shoulder, [.62, .84, -.64]), sit)
+    const target = add(elbow, [.18 + lift, .77, 1.11])
+    const wrist = mixP([7.03, 10.85, 2.256], target, sit)
+    wrist[2] += Math.sin(PI * sit) * .45
+    const forward = norm(sub(wrist, elbow))
+    const palm = add(wrist, mul(forward, .18))
+    const side = norm([1, -forward[0] * forward[1], -forward[0] * forward[2]])
+    const cuff = mixP(shoulder, elbow, .83)
+    segment(shoulder, cuff, .233, .235, '#469f95', '#b9e8dc', .34)
+    segment(cuff, elbow, .19, .21, patientSkin, '', .25)
+    segment(elbow, wrist, .216, .151, patientSkin, 'wristband', .1)
+    group(() => {
+      const end = add(palm, mul(forward, .06))
+      segment(wrist, end, .143, .162, patientSkin)
+      for (let i = 0; i < 4; i++) {
+        const s = (i - 1.5) * .075, start = add(end, mul(side, s))
+        const tip = add(add(start, mul(forward, [.195, .259, .279, .237][i])), mul(side, s * (.2 + wave)))
+        segment(start, tip, .047, .038, patientSkin)
+      }
+      segment(add(wrist, mul(side, .109)), add(palm, mul(side, .213)), .077, .054, patientSkin)
+    }, .2)
+    // The line follows the wrist as the patient sits up.
+    const hub = add(wrist, [.03, .02 + .121 * sit, .147 * (1 - sit)])
+    const sag = mixP([6.98, 12.1, 1.61], [6.73, 11.9, 2.71], sit)
+    cable(drip, add(drip, [0, 0, -1.05]), add(sag, [-.49, .3, -.46]), sag, .019, '#b4d7e4')
+    cable(sag, add(sag, [.5, -.36, .38]), add(hub, [.35, .41, .14]), hub, .019, '#b4d7e4', { bias: .23 })
+    rod(hub, add(hub, [.09, .06, .03]), .047, '#65b6c5', { bias: .4 })
+  }
+
+  const patientSkin = '#e6ad87'
+  function table() {
+    shadow(8.1, 8.1, 5.4, 2.58, .22)
+    shadow(8.24, 8, 2.5, 1.65, .33)
+    softBox(6.94, 7.2, .03, 2.7, 1.6, .19, '#647f8b', .23)
+    softBox(7.03, 7.29, .22, 2.52, 1.42, .14, '#c1ccd0', .19)
+    softBox(7.54, 7.46, .36, 1.5, 1.08, 1.06, '#94aeb8', .12)
+    for (let i = 0; i < 5; i++) {
+      const z = .51 + i * .15
+      box(7.55, 7.44, z, 1.48, 1.12, .046, '#647d88')
+    }
+    softBox(6.83, 7.2, 1.34, 2.92, 1.6, .22, '#57707a', .09)
+    softBox(3.84, 6.81, 1.56, 8.57, 2.38, .235, '#cad8df', .2)
+    softBox(3.89, 6.86, 1.795, 8.48, 2.28, .25, '#325366', .18, {top: '#4f6977'})
+    softBox(4.01, 7.19, 2.045, 1.47, 1.62, .15, '#daebec', .29)
+    softBox(4.04, 7.23, 2.195, 1.42, 1.54, .108, '#f7fcfa', .29, {
+      lid: (_p, z) => mapTo([4.79, 8, z], [.73, 0, 0], [0, .86, 0], g => {
+        const shade = g.createRadialGradient(0, 0, .15, 0, 0, 1)
+        shade.addColorStop(0, '#34586f70'); shade.addColorStop(1, '#49707b00')
+        disc(g, 0, 0, 1); g.fillStyle = shade; g.fill()
       }),
     })
-    const sit = inOut(p.sit), ang = sit * 1.25
-    const T = hump(5.25, 7.15, 8, 2.42, .98, .44 + br * .035, '#4aa79c', { ang, pivot: 7.15, end: '#3f9a8f' })
-    hump(7.15, 9.2, 8, 2.42, .95, .4, '#469f95', { end: '#3f9a8f' })
-    hump(11.25, 12.45, 8, 2.42, .8, .4, '#4aa79c')
-    // head on the pillow, or lifted when sitting up
-    const headP = T(4.72, 8, 2.76 + sit * .1)
-    const lying = sit < .5
-    ball(headP, .5, '#e3ad8a', {
-      paint: (c, R) => {
-        ctx.save(); disc(ctx, c[0], c[1], R); ctx.clip()
-        if (site !== SITES.head || !lying) {
-          ctx.fillStyle = '#7fb3dc'
-          const crown = lying ? [-cs, -sn * sp] : [0, -1]
-          ctx.beginPath(); ctx.ellipse(c[0] + crown[0] * R * .75, c[1] + crown[1] * R * .75, R * 1.05, R * .85, Math.atan2(crown[1], crown[0]), 0, TAU); ctx.fill()
-        }
-        if (lying) {
-          const fcx = c[0] + (sn * 0) * R, fcy = c[1] - R * .55
-          ctx.strokeStyle = '#7a4a34'; ctx.lineWidth = Math.max(.8, R * .06)
-          for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(fcx + s * R * .3 * cs + R * .12, fcy + s * R * .3 * sn * sp, R * .1, .2, PI - .2); ctx.stroke() }
-          if (site !== SITES.head) {
-            ctx.fillStyle = 'rgba(140,214,190,.75)'; ctx.beginPath(); ctx.ellipse(fcx + R * .45, fcy + R * .35, R * .32, R * .26, .5, 0, TAU); ctx.fill()
+    // The cloth hangs below the table edge. Project both the folds and the
+    // stitched hem onto each visible side, including the foot of the bed.
+    box(5.26, 6.68, 1.25, 7.27, 2.64, .95, '#348f89', {
+      top: '#4ba398', bias: .5,
+      face: (i, a, b, z0, z1, f) => {
+        const dir = sub([...b, 0], [...a, 0]), w = len(dir) * 100
+        mapTo([...a, z1], mul(norm(dir), .01), [0, 0, -.01], g => {
+          const cloth = g.createLinearGradient(0, 0, 0, 95)
+          cloth.addColorStop(0, tone('#6ebcb1', f))
+          cloth.addColorStop(.075, tone('#449e95', f))
+          cloth.addColorStop(1, tone('#317b79', f))
+          g.fillStyle = cloth; g.fillRect(0, 0, w, 95)
+          for (let j = 0; j < 8; j++) {
+            const x = (.06 + j * .128 + Math.sin(j * 8) * .028) * w
+            const shift = Math.sin(j * 5) * 14, start = 5 + 21 * Math.cos(j) ** 2
+            const fold = g.createLinearGradient(x - 18, 0, x + 22, 0)
+            fold.addColorStop(0, '#00353800'); fold.addColorStop(.37, '#083e4129')
+            fold.addColorStop(.68, '#d4fff81f'); fold.addColorStop(1, '#f2fff900')
+            g.fillStyle = fold
+            g.beginPath(); g.moveTo(x - shift, start); g.lineTo(x - 18, 95); g.lineTo(x + 22, 95); g.fill()
           }
-        } else {
-          const fcx = c[0] + R * .25, fcy = c[1] + R * .05
-          ctx.fillStyle = '#2a2a2a'
-          for (const s of [-1, 1]) { disc(ctx, fcx + s * R * .25, fcy - R * .1, R * .07); ctx.fill() }
-          ctx.strokeStyle = '#7a3a2a'; ctx.lineWidth = Math.max(.8, R * .07)
-          ctx.beginPath(); ctx.arc(fcx, fcy + R * .12, R * .2, .3, PI - .3); ctx.stroke()
-        }
-        ctx.restore()
+          line([0, 82], [w, 82], '#0c3a452e', 3, 'butt', g)
+          line([0, 85], [w, 85], '#effff841', 2, 'butt', g)
+        })
       },
+      lid: (_p, z) => mapTo([5.26, 6.68, z], [.01, 0, 0], [0, .01, 0], g => {
+        const shade = g.createLinearGradient(0, 0, 0, 264)
+        shade.addColorStop(0, '#f7fffc22'); shade.addColorStop(.4, '#002f3c6e')
+        shade.addColorStop(.77, '#002f3c68'); shade.addColorStop(1, '#b8f8ef28')
+        g.fillStyle = shade; g.fillRect(0, 0, 727, 264)
+        for (const y of [10, 254]) line([0, y], [727, y], '#ccf8e952', 2, 'butt', g)
+      })
     })
-    // the near arm on its arm board, or waving
-    box(6.62, 9.15, 1.9, .76, 2.05, .1, '#c5ced2')
-    box(6.66, 9.2, 2.0, .68, 1.95, .08, '#33454b')
-    if (p.sit < .05) {
-      rod([6.98, 9.45, 2.27], [7.04, 10.85, 2.25], .19, '#e3ad8a')
-      ball([7.06, 11.08, 2.24], .18, '#e3ad8a')
-    } else {
-      const sh = T(5.55, 8.85, 2.65), wv = Math.sin(now / 140) * .35 * p.wave
-      const hand = add(sh, [.55 + .2 * p.wave, .5, 1.05 * p.wave + .2])
-      rod(sh, add(hand, [0, wv, 0]), .19, '#4aa79c')
-      ball(add(hand, [0, wv, .05]), .2, '#e3ad8a')
+  }
+
+  // The drape is a continuous loft through shoulders, rib cage, hips, knees
+  // and feet. Each cross-section is [distance, half-width, rise, centre dip].
+  // The chest expands while the lower part stays in contact with the bed.
+  const contours = [
+    [5.06, .34, .28], [5.25, .744, .48], [5.47, 1, .61], [5.83, 1, .67],
+    [6.17, .942, .692], [6.57, .895, .655], [7.06, .813, .572], [7.34, .844, .556],
+    [7.41, .884, .61], [7.53, .882, .60], [8.15, .928, .61], [8.65, .9, .544],
+    [8.98, .814, .484, .053], [9.47, .78, .456, .108], [9.85, .75, .524, .14],
+    [10.15, .72, .464, .117], [10.66, .68, .343, .112], [11.12, .63, .298, .098],
+    [11.38, .614, .38, .109], [11.66, .59, .526, .175], [11.84, .54, .435, .151],
+    [11.95, .42, .15, .04], [12.04, .36, .01]
+  ]
+  function drape(T, br) {
+    const sections = cam.s > 52 ? 16 : 10
+    const base = '#51b4a7'
+    const rings = contours.map(([x, w, h, dip = 0]) => {
+      const lift = br * .028 * Math.max(0, 1 - Math.abs(x - 6.17))
+      return Array.from({length: sections + 1}, (_, i) => {
+        const a = i * PI / sections, u = Math.cos(a)
+        const crease = Math.exp(-10 * (u * u)) * dip
+        const z = 2.206 + (h + lift) * Math.sin(a) ** .76 - crease
+        return { p: T(x, 8 + w * u, z) }
+      })
+    })
+    const light = j => {
+      const r = rings[j]
+      if (r[0].s) return r
+      const before = rings[Math.max(0, j - 1)], after = rings[Math.min(rings.length - 1, j + 1)]
+      for (let i = 0; i <= sections; i++) {
+        const v = r[i]
+        const dx = sub(after[i].p, before[i].p), dy = sub(r[Math.min(i + 1, sections)].p, r[Math.max(0, i - 1)].p)
+        const n = norm(cross(dy, dx))
+        v.f = (.14 + .86 * lit(n)) * (1 - .18 * Math.exp(-7 * Math.max(0, v.p[2] - 2.2)))
+        v.near = dot(n, V)
+        v.s = Pv(v.p)
+      }
+      return r
     }
+    // Short runs have independent depths, so the far end of the blanket
+    // cannot cover a nearby instrument or the face of a sitting patient.
+    function drawRun(start, end) {
+      for (let k = start + 1; k <= end; k++) {
+        const j = V[0] > 0 ? k : start + end + 1 - k, r = light(j), prev = light(j - 1)
+        for (let i = sections; i > 0; i--) {
+          const l = V[1] > 0 ? i : sections - i + 1
+          const a = prev[l], b = r[l], c = r[l - 1], d = prev[l - 1]
+          if (a.near + b.near + c.near + d.near < -.2) continue
+          fill([a.s, b.s, c.s, d.s], surfaceShade(base, a, b, c, d))
+        }
+      }
+      for (const j of [2, 8, 9, 17]) {
+        if (j <= start || j > end) continue
+        const r = rings[j]
+        for (let i = 1; i <= sections; i++) {
+          if (r[i].near < 0) continue
+          line(r[i - 1].s, r[i].s, j === 9 ? '#00505247' : '#dcfff948', Math.max(.7, cam.s * .016))
+        }
+      }
+    }
+    for (const [start, end] of [[0, 7], [7, 12], [12, rings.length - 1]]) {
+      const lower = [Infinity, Infinity, Infinity], upper = [-Infinity, -Infinity, -Infinity]
+      for (let j = start; j <= end; j++) for (const {p} of rings[j]) {
+        for (let k = 0; k < 3; k++) { lower[k] = Math.min(lower[k], p[k]); upper[k] = Math.max(upper[k], p[k]) }
+      }
+      put(lower, upper, () => drawRun(start, end), .07)
+    }
+  }
+  // Interpolate vertex lighting along both projected diagonals. This keeps
+  // the highlight continuous as the fabric turns towards the light.
+  function surfaceShade(base, a, b, c, d) {
+    const u = c.f - a.f, v = d.f - b.f, mid = (a.f + b.f + c.f + d.f) / 4
+    const ux = c.s[0] - a.s[0], uy = c.s[1] - a.s[1]
+    const vx = d.s[0] - b.s[0], vy = d.s[1] - b.s[1]
+    const det = ux * vy - vx * uy
+    if (Math.abs(det) < .1 || Math.abs(u) + Math.abs(v) < .023) return tone(base, mid)
+    const dx = u * vy - v * uy, dy = ux * v - vx * u
+    const k = det * .17 / (dx * dx + dy * dy)
+    const x = (a.s[0] + b.s[0] + c.s[0] + d.s[0]) / 4
+    const y = (a.s[1] + b.s[1] + c.s[1] + d.s[1]) / 4
+    const g = ctx.createLinearGradient(x - dx * k, y - dy * k, x + dx * k, y + dy * k)
+    g.addColorStop(0, tone(base, mid - .17))
+    g.addColorStop(1, tone(base, mid + .17))
+    return g
+  }
+
+  function patient() {
+    const p = S.patient, br = breath()
+    const sit = p.sit, ang = sit * 1.09
+    const ca = Math.cos(ang), sa = Math.sin(ang)
+    const T = (x, y, z) => x < 7.35 ? [7.35 + (x - 7.35) * ca + (z - 2.2) * sa * clamp((7.35 - x) / 1.12), y,
+      2.2 - (x - 7.35) * sa + (z - 2.2) * mix(1, ca, clamp((7.35 - x) / .98))] : [x, y, z]
+    table()
+    drape(T, br)
+    const head = T(4.78, 8, 2.773 + sit * .145)
+    const r = .535, lying = sit < .5
+    segment(T(5.14, 8, 2.64), T(5.42, 8, 2.535), .218, .248, patientSkin, '', -1.09)
+    const a = ang + .29 * (1 - sit)
+    const up = [-Math.cos(a), 0, Math.sin(a)], ahead = [Math.sin(a), 0, Math.cos(a)]
+    const turn = .32 + .16 * sit
+    put(sub(head, [r, r, r]), add(head, [r, r, r]), () => {
+      const az = Math.atan2(-V[1], dot(V, ahead)) + turn
+      const pitch = dot(V, up)
+      const tilt = Math.atan2(up[0] * cs, up[2] * cp - up[0] * sn * sp)
+      figures.patientHead(Pv(head), cam.s * r, az, pitch, tilt, patientSkin, sit, site !== SITES.head)
+    }, .34)
+    // The port sits on the mask, a little below the face's equator. Retract
+    // the elbow to the machine before the patient sits up to wave.
+    const normal = add(mul(ahead, Math.cos(turn)), [0, Math.sin(turn), 0])
+    const seal = add(head, mul(add(mul(up, -.34), mul(normal, 1.025)), r))
+    breathingCircuit(seal, normal, inOut(span(sit, 0, .4)))
+    patientArm(T, sit, p.wave)
+
     // the operating site
     if (lying) {
-      decal(at(0, 0, .005), site.u, .01 * site.s, .9, g => woundArt(g), .05)
+      decal(at(0, 0, .009), site.u, .01 * site.s, site.s, woundArt, .47)
       for (const port of S.ports) {
         if (port.s > .01) cyl(port.p[0], port.p[1], port.p[2], .1 * Math.max(.7, site.s), .42 * port.s, '#3d4a50', { n: 10, top: '#3d68d8' })
       }
@@ -939,36 +1138,264 @@ const theatre = (() => {
   }
 
   // ---------- equipment ----------
+  function breathingCircuit(mask, normal, retract) {
+    const socket = [2.345, 8.63, 2.58]
+    const low = [3.435, 8.38, 2.14 + .19 * retract]
+    const start = mixP(mask, [3.14, 8.39, 2.74], retract)
+    const elbow = add(start, mul(normal, .11))
+    const bend = add(elbow, [.09, .077, -.024])
+    const junction = mixP([4.18, 8.833, 2.46], [3.725, 8.31, 2.73], retract)
+    const hose = { rib: true, alpha: .98 }
+    cable(socket, [2.69, 8.25, 2.62], [3.11, 8.05, 2.06], low, .057, '#96ccdf', hose)
+    cable(low, [3.72, 8.61, 2.25], add(junction, [-.33, -.055, -.15]), junction, .057, '#96ccdf', hose)
+    cable(junction, add(junction, [.46, .197, .15]), add(bend, [.25, .73 - .5 * retract, -.36]), bend,
+      .057, '#96ccdf', { ...hose, bias: .48 })
+    group(() => {
+      rod(start, elbow, .081, '#71c5bd')
+      rod(elbow, bend, .079, '#e0f1f0', { bias: .07 })
+      ball(elbow, .08, '#e7f4f6', { bias: .15 })
+    }, .66)
+  }
+  // Attach artwork to any upright face, independent of the object's rotation.
+  // Rounded boxes have four curved corners, so their long faces are 4, 9, 14, 19.
+  function surface(a, b, bottom, top, w, h, draw) {
+    mapTo([a[0], a[1], top], [(b[0] - a[0]) / w, (b[1] - a[1]) / w, 0], [0, 0, (bottom - top) / h], draw)
+  }
+  function wheel(x, y, radius = .093) {
+    const hub = [x, y, radius]
+    ball(hub, radius, '#354b57', { paint: (s, r) => {
+      paint.oval(s[0], s[1], .55 * r, .55 * r, '#a3bfca')
+      paint.oval(s[0], s[1], .235 * r, .235 * r, '#426073')
+    } })
+    rod(add(hub, [0, 0, radius * .8]), add(hub, [0, 0, radius * 1.58]), radius * .46, '#8daab4')
+  }
+  function rollingStand(x, y, radius, z, pole = .052) {
+    shadow(x, y, radius * 1.6, radius * 1.6, .28)
+    group(() => {
+      for (let i = 0; i < 5; i++) {
+        const a = TAU * i / 5, u = x + radius * Math.cos(a), v = y + radius * Math.sin(a)
+        wheel(u, v, .073)
+        rod([x, y, .253], [u, v, .18], .054, '#9eb7c2')
+      }
+      cyl(x, y, .175, .138, .181, '#6c8894')
+    })
+    group(() => {
+      cyl(x, y, .26, pole * 1.38, z * .44, '#96b0be')
+      cyl(x, y, z * .44 + .26, pole, z * .56 - .26, '#cddfe7')
+      cyl(x, y, z * .44 + .215, pole * 1.67, .11, '#375965', { bias: .25 })
+      cyl(x, y, z * .44 + .237, pole * 1.71, .027, '#6ad2bf', { bias: .33 })
+    })
+  }
+  let heartPhase = 0
+  function patientMonitor() {
+    shadow(1.6, 9.39, 1.48, 1.54, .29)
+    group(() => {
+      for (const x of [1.04, 2.14]) for (const y of [8.71, 10.03]) wheel(x, y, .107)
+      softBox(.77, 8.49, .245, 1.62, 1.81, .13, '#7b96a3', .1)
+    })
+    softBox(.83, 8.54, .375, 1.48, 1.71, 2.295, '#daeaed', .092, {
+      face(i, a, b, z0, z1, f) {
+        if (i === 4) surface(a, b, z0, z1, 144, 232, () => equipment.anaesthesia(f, breath()))
+        if (i === 9) surface(a, b, z0, z1, 136, 232, equipment.cartSide)
+      }
+    })
+    softBox(.764, 8.48, 2.67, 1.632, 1.83, .135, '#a3c0ca', .12, { top: '#e2eff1' })
+    // Reservoir, intake valve and adjacent gas cylinders.
+    for (let j = 0; j < 2; j++) {
+      const y = 8.69 + .345 * j, col = j ? '#d2e4eb' : '#477ac2'
+      shadow(2.49, y, .32, .33, .26)
+      group(() => {
+        cyl(2.49, y, .042, .159, 1.35, col)
+        ball([2.49, y, 1.39], .158, col)
+        cyl(2.49, y, 1.51, .069, .134, '#caccbb')
+        rod([2.437, y, 1.64], [2.555, y, 1.64], .033, '#506a75')
+        cyl(2.49, y, 1.102, .163, .143, j ? '#2e9078' : '#d9f4fd', { noTop: true, bias: .31 })
+      })
+    }
+    const bag = .135 * (1 + .36 * breath())
+    cable([2.29, 8.62, 2.68], [2.45, 8.44, 2.66], [2.55, 8.4, 2.6], [2.55, 8.4, 2.46], .047, '#8fc3e0')
+    segment([2.55, 8.4, 2.39], [2.55, 8.4, 2.13], bag * .75, bag, '#2a5665')
+    ball([2.345, 8.63, 2.58], .089, '#719ba5')
+    group(() => {
+      rod([1.52, 9.04, 2.8], [1.52, 9.33, 3.43], .095, '#96b5c2')
+      cyl(1.52, 9.04, 2.806, .216, .049, '#507080')
+      rod([1.12, 9.04, 3.2], [1.97, 9.04, 3.2], .062, '#597582')
+    })
+    const m = S.monitor, fraction = clamp(clockLeft / clockTotal)
+    const rate = Math.round(72 + (clockOn ? (1 - fraction) ** 2 * 54 : 0) + (m.alarm ? 40 : 0))
+    if (held == null) heartPhase = (heartPhase + dt * rate / 60) % 1
+    const footer = { idle: phase === 'idle', remaining: clockOn ? clockLeft : null, fraction }
+    box(.625, 9.208, 3.135, 1.79, .237, 1.31, '#7693a1', {
+      r: -PI / 4, top: '#b0c8cf',
+      face(i, a, b, z0, z1) {
+        if (i === 2) surface(a, b, z0, z1, 300, 220, () =>
+          equipment.monitor(m, rate, heartPhase, now / 1000, footer))
+      }
+    })
+    rod([1.15, 9.62, 4.46], [1.38, 9.39, 4.46], .039,
+      m.alarm || clockOn && clockLeft < 7 ? '#ff5770' : '#38cfaa', { bias: .2 })
+  }
+  function ivStand() {
+    const [x, y, z] = IV
+    rollingStand(x, y, .555, z)
+    group(() => {
+      rod(IV, add(IV, [.37, 0, 0]), .033, '#b7cdd7')
+      rod(IV, add(IV, [-.26, 0, 0]), .033, '#b7cdd7')
+      for (const d of [-.26, .37]) ball(add(IV, [d, 0, 0]), .046, '#47677a')
+      ball(IV, .068, '#41a897')
+    })
+    const d = .28 * Math.SQRT1_2
+    const top = [drip[0], drip[1], z]
+    const a = add(top, [-d, d, 0]), b = add(top, [d, -d, 0])
+    put([a[0], b[1], drip[2]], [b[0], a[1], z], () => {
+      const [l, r] = faces([1, 1, 0]) ? [a, b] : [b, a]
+      surface(l, r, drip[2], z, 56, 112, () => equipment.ivBag((now / 876) % 1))
+    }, .24)
+  }
+  function instruments() {
+    rollingStand(13.25, 6.65, .55, 2.884, .066)
+    const shift = S.tray ? Math.sin(now / 18) * S.tray : 0
+    group(() => {
+      rod([13.25, 6.65, 2.86], [12.15, 6.65, 2.86], .078, '#b4c8ce')
+      softBox(11.41 + shift, 6.01, 2.93, 2.01, 1.28, .086, '#92aeb8', .11)
+      softBox(11.365 + shift, 5.97, 3.016, 2.09, 1.362, .063, '#e0eaed', .116, {
+        lid: (_pts, z) => mapTo([11.405 + shift, 6.0, z], [.01, 0, 0], [0, .01, 0], () => equipment.tray(S.taken))
+      })
+    })
+  }
+  function cupboard() {
+    shadow(13.85, 1.13, 2.42, 1.67, .28)
+    group(() => {
+      softBox(12.28, .23, 0, 3.39, 1.554, .192, '#476881', .11)
+      softBox(12.167, .181, .18, 3.627, 1.622, 1.885, '#6396b4', .072, {
+        face(i, a, b, z0, z1, f) {
+          if (i === 9) surface(a, b, z0, z1, 353, 192, () => equipment.cupboardsBelow(f))
+        }
+      })
+      softBox(12.086, .16, 2.065, 3.796, 1.743, .122, '#d2e2e9', .103, {
+        top: '#eff7f9',
+        lid: (_pts, z) => mapTo([12.142, .249, z], [.01, 0, 0], [0, .01, 0], equipment.basin)
+      })
+    })
+    // Tap with two controls over a stainless scrub basin.
+    group(() => {
+      const base = [13.2, .45, 2.19], top = [13.2, .46, 2.631]
+      cyl(base[0], base[1], base[2], .108, .057, '#87a4b2')
+      rod(add(base, [0, 0, .043]), top, .052, '#bdd2df')
+      cable(top, [13.2, .47, 3.09], [13.2, 1.079, 3.06], [13.2, 1.079, 2.656], .053, '#c8dbe5')
+      cyl(13.2, 1.079, 2.57, .073, .115, '#7594a0', { top: '#9eb6c5', bias: .3 })
+      for (const x of [12.914, 13.473]) {
+        cyl(x, .45, 2.19, .068, .141, '#9eb8c6', { top: x < 13 ? '#df7e7a' : '#5086cd' })
+        rod([x, .45, 2.303], [x, .642, 2.303], .037, '#d5e4ec')
+      }
+    })
+    group(() => {
+      for (let j = 0; j < 3; j++) {
+        const x = 14.66 + j * .427, z = 2.186, h = j % 2 ? .358 : .52
+        const colour = ['#00a69e', '#669eac', '#6e8dc9'][j]
+        cyl(x, .693, z, .172, h, '#dce9f0')
+        cyl(x, .693, z + .084, .176, h * .43, colour, { noTop: true, bias: .195 })
+        cyl(x, .693, z + h, .104, .093, colour, { bias: .4 })
+      }
+    })
+    // The upper cupboard floats clear of the worktop.
+    softBox(12.16, .022, 3.04, 3.61, .593, 1.673, '#dfeaed', .054, {
+      top: '#f9fcff',
+      face(i, a, b, z0, z1) {
+        if (i === 9) surface(a, b, z0, z1, 354, 170, equipment.cupboard)
+      }
+    })
+  }
+
+  function disposalBins() {
+    for (const [y, red] of [[7.386, false], [8.405, true]]) {
+      const x = 15.06, h = red ? .95 : 1.13, colour = red ? '#e2555d' : '#efb832'
+      shadow(x, y, .78, .75, .37)
+      group(() => {
+        softBox(x - .352, y - .352, .05, .704, .704, h, colour, .093, {
+          face(i, a, b, z0, z1) {
+            if (i === 4 || i === 9) surface(a, b, z0, z1, 78, 113, () => equipment.disposal(red ? 'SHARPS' : 'WASTE', red))
+          }
+        })
+        softBox(x - .393, y - .393, h + .037, .786, .786, .114, red ? '#fac659' : '#d3961a', .108)
+        softBox(x - .262, y - .19, h + .154, .524, .38, .052, red ? '#c73e48' : '#f5c554', .089)
+        if (red) softBox(x - .19, y - .088, h + .206, .38, .176, .02, '#654557', .068)
+        else rod([x - .117, y, h + .209], [x + .117, y, h + .209], .042, '#a16b24')
+        box(x - .126, y + .349, .077, .252, .109, .059, '#455963', { bias: .5 })
+      })
+    }
+  }
+  function stool() {
+    const x = 3.16, y = 14.49
+    rollingStand(x, y, .67, 1.305, .081)
+    group(() => {
+      cyl(x, y, 1.27, .565, .144, '#677f92')
+      cyl(x, y, 1.414, .623, .216, '#388e8d', { top: '#5fb6af' })
+      cyl(x, y, 1.63, .58, .061, '#4ea8a1', {
+        lid: (x, y, z) => mapTo([x, y, z], [.01, 0, 0], [0, .01, 0], () => {
+          paint.oval(0, 0, 57, 57, paint.velvet('#55aba6', 10, -12, 81), '#94d4c8', 1.8)
+          paint.oval(0, 0, 48, 48, null, '#1c77758a', 1.4)
+        })
+      })
+      rod([x, y, 1.271], [x + .63, y, 1.209], .031, '#5d8994')
+      rod([x + .56, y, 1.219], [x + .72, y, 1.194], .061, '#234c5d')
+    })
+  }
+  function linens() {
+    const x = 10.25, y = 14.017
+    shadow(x, y, 1.99, 1.18, .28)
+    for (const i of [-1, 1]) for (const j of [-1, 1]) {
+      const px = x + i * 1.045, py = y + j * .58
+      group(() => {
+        wheel(px, py, .107)
+        cyl(px, py, .226, .056, 1.66, '#9cb9c9', { top: '#466678' })
+        cyl(px, py, 1.851, .068, .096, '#407582')
+      })
+    }
+    for (const z of [.338, 1.43]) {
+      group(() => {
+        softBox(x - 1.144, y - .658, z, 2.288, 1.316, .097, '#9ebcc2', .134, { top: '#ebf5f8' })
+        softBox(x - 1.165, y - .681, z + .094, 2.33, 1.362, .113, '#6595a9', .136, { top: '#d5e4ec' })
+      })
+    }
+    group(() => {
+      softBox(x - .892, y - .486, .546, 1.26, .947, .674, '#db6469', .101, {
+        top: '#f78379',
+        face(i, a, b, z0, z1) {
+          if (i === 4 || i === 9) surface(a, b, z0, z1, 132, 65, equipment.firstAidCase)
+        }
+      })
+      softBox(x + .394, y - .483, .553, .521, .959, .65, '#608eba', .044)
+    })
+    group(() => {
+      for (let i = 0; i < 3; i++) {
+        const h = 1.642 + i * .165, colour = i === 1 ? '#689dcc' : '#50ada7'
+        softBox(x - .942 + .034 * i, y - .49 + .028 * i, h, 1.11, .93, .16, colour, .156, { top: i === 1 ? '#91b7de' : '#78cbc0' })
+      }
+    })
+    for (const j of [-1, 1]) {
+      const px = x + .626, py = y + j * .227
+      cyl(px, py, 1.638, .208, .435, '#f4f8fa', {
+        lid: (x, y, z) => mapTo([x, y, z], [.01, 0, 0], [0, .01, 0], () => {
+          paint.oval(0, 0, 13, 13, '#f4f8fa', '#96b6bd', 1.65)
+          paint.oval(0, 0, 6, 6, '#87a6b8')
+        })
+      })
+    }
+    group(() => {
+      const rail = x - 1.371
+      for (const j of [-1, 1]) rod([x - 1.045, y + j * .58, 1.809], [rail, y + j * .58, 2.021], .051, '#afcad1')
+      rod([rail, y - .58, 2.021], [rail, y + .58, 2.021], .073, '#386875')
+    })
+  }
   function furniture() {
-    // anaesthesia machine, monitor and gas cylinders
-    shadow(1.6, 9.4, 1.4, 1.2, .2)
-    box(.9, 8.6, 0, 1.4, 1.6, 2.75, '#e3e9eb', { face: (i, a, b, z0, z1, f) => { if (i === 1) drawers(a, b, z0, z1, f) } })
-    box(.85, 8.55, 2.75, 1.5, 1.7, .12, '#c9d2d5')
-    cyl(2.55, 8.85, 0, .16, 1.3, '#3c6fd1', { top: '#e9eef0' })
-    cyl(2.55, 9.3, 0, .16, 1.3, '#e9eef0')
-    rod([1.6, 9.25, 2.87], [1.7, 9.15, 3.2], .07, '#9aa8ad')
-    box(.95, 9.02, 3.18, 1.5, .26, 1.1, '#3a464c', { r: -PI / 4, face: (i, a, b, z0, z1) => { if (i === 2) screen(a, b, z1, z0) } })
-    const bag = .17 * (1 + .25 * breath())
-    rod([2.3, 8.62, 2.7], [2.5, 8.45, 2.45], .03, '#8fc3e0')
-    ball([2.55, 8.4, 2.25], bag, '#2c3a40')
-    tube([[2.3, 9.6, 2.55], [3.2, 9.1, 2.15], [4.1, 8.5, 2.75], [4.6, 8.3, 3.08]], .07, '#8fc3e0', { rib: true, alpha: .95 })
-    // IV pole and line
-    box(4.33, 11.48, 0, .55, .55, .08, '#8d9a9f')
-    cyl(4.6, 11.75, .08, .045, 4.9, '#b7c2c6', { n: 8 })
-    rod([4.6, 11.75, 4.98], [4.6, 11.48, 4.98], .03, '#b7c2c6')
-    box(4.46, 11.37, 4.05, .3, .14, .62, '#f3efc9', { shade: 1.05 })
-    tube([[4.61, 11.43, 4.05], [5.1, 11.95, 2.7], [6.3, 11.6, 2.3], [6.98, 11.0, 2.3]], .018, '#d8eef4')
-    // Mayo stand with instruments
-    rod([13.25, 6.15, .2], [13.25, 6.15, 3.0], .05, '#b7c2c6')
-    box(12.95, 5.85, 0, .6, .6, .18, '#8d9a9f')
-    const shake = S.tray ? Math.sin(now / 18) * S.tray : 0
-    box(11.4 + shake, 6.0, 3.0, 2.0, 1.3, .06, '#cfd8db', { lid: (pts, z) => mapTo([11.4 + shake, 6.0, z], [.01, 0, 0], [0, .01, 0], g => trayTop(g)) })
-    // back table, cabinet, bins
-    shadow(14.2, 1.8, 1.6, 1.2, .16)
-    box(13.0, .95, 0, 2.4, 1.6, 2.2, '#5e86ad', { top: '#7aa2c6', lid: (pts, z) => mapTo([13.0, .95, z], [.01, 0, 0], [0, .01, 0], g => backTop(g)) })
-    box(13.0, 0, 0, 2.8, .7, 4.1, '#e8edef', { face: (i, a, b, z0, z1, f) => { if (i === 2) cabinet(a, b, z0, z1, f) } })
-    cyl(15.1, 6.5, 0, .34, .95, '#f6b72a', { top: '#d99a12' })
-    box(14.85, 7.3, 0, .55, .45, .75, '#e0464f', { top: '#f2d84e' })
+    patientMonitor()
+    ivStand()
+    instruments()
+    cupboard()
+    disposalBins()
+    stool()
+    linens()
     // surgeon console for the robot
     shadow(8.6, 2.9, 1.4, .9, .16)
     box(7.6, 2.2, 0, 2.0, 1.2, 1.7, '#e8edef')
@@ -981,103 +1408,6 @@ const theatre = (() => {
     microscope()
     if (S.robot && S.robot.drop > 0) robot()
   }
-  function drawers(a, b, z0, z1, f) {
-    const d = norm([b[0] - a[0], b[1] - a[1], 0])
-    mapTo([a[0], a[1], z1], mul(d, .01), [0, 0, -.01], g => {
-      const wd = Math.hypot(b[0] - a[0], b[1] - a[1]) * 100
-      g.strokeStyle = tone('#9aa8ad', f); g.lineWidth = 2
-      for (const y of [120, 175, 230]) { g.beginPath(); g.moveTo(12, y); g.lineTo(wd - 12, y); g.stroke() }
-      g.fillStyle = tone('#7d8a90', f)
-      for (const y of [146, 201, 250]) { rr(g, wd / 2 - 16, y, 32, 6, 3); g.fill() }
-      g.fillStyle = tone('#3a464c', f); rr(g, 14, 20, wd - 28, 70, 6); g.fill()
-      g.fillStyle = '#46e08a'; g.font = '600 16px ' + FONT; g.fillText('O₂  2.0', 24, 48)
-      g.fillStyle = '#4fd6f0'; g.fillText('SEVO 2%', 24, 74)
-    })
-  }
-  function screen(a, b, zTop, zBottom) {
-    const d = norm([b[0] - a[0], b[1] - a[1], 0])
-    mapTo([a[0], a[1], zTop], mul(d, .005), [0, 0, -.005], g => {
-      const m = S.monitor
-      g.fillStyle = '#0d1b22'; rr(g, 12, 12, 276, 196, 8); g.fill()
-      const hr = Math.round(72 + (clockOn ? (1 - clockLeft / clockTotal) ** 2 * 54 : 0) + (m.alarm ? 40 : 0))
-      // ECG sweep
-      g.save(); rr(g, 12, 12, 276, 196, 8); g.clip()
-      g.strokeStyle = '#46e08a'; g.lineWidth = 2.2; g.beginPath()
-      const tNow = now / 1000, sweep = (tNow / 3) % 1
-      for (let i = 0; i <= 150; i++) {
-        const x = i / 150, tau = tNow - ((sweep - x + 1) % 1) * 3
-        const ph = (tau * hr / 60) % 1, y = 70 - ecg(ph) * 38
-        const gap = (x - sweep + 1) % 1 < .04
-        if (gap) { g.stroke(); g.beginPath(); continue }
-        g.lineTo(20 + x * 190, y)
-      }
-      g.stroke()
-      g.strokeStyle = '#4fd6f0'; g.lineWidth = 2; g.beginPath()
-      for (let i = 0; i <= 150; i++) { const x = i / 150, tau = tNow - ((sweep - x + 1) % 1) * 3; g.lineTo(20 + x * 190, 128 - Math.max(0, Math.sin(((tau * hr / 60) % 1) * PI)) ** 2 * 18) }
-      g.stroke()
-      g.restore()
-      g.font = '700 48px ' + FONT; g.fillStyle = '#46e08a'; g.textAlign = 'right'; g.fillText(hr, 280, 74)
-      g.font = '600 14px ' + FONT; g.fillText('HR', 280, 30)
-      g.fillStyle = '#4fd6f0'; g.font = '700 30px ' + FONT; g.fillText('98', 280, 136); g.font = '600 13px ' + FONT; g.fillText('SpO₂', 280, 100)
-      g.textAlign = 'left'
-      // footer: the case clock or the procedure
-      g.fillStyle = '#16303a'; rr(g, 20, 158, 260, 40, 6); g.fill()
-      if (m.label) {
-        g.fillStyle = m.color; g.font = '700 22px ' + FONT; g.fillText(m.label, 32, 186)
-      } else if (clockOn) {
-        const k = clamp(clockLeft / clockTotal), low = clockLeft <= 7
-        g.fillStyle = low ? '#ff6b6b' : '#f6b72a'; rr(g, 96, 172, 172 * k, 12, 6); g.fill()
-        g.font = '700 22px ' + FONT; g.fillText('0:' + String(Math.ceil(clockLeft)).padStart(2, '0'), 30, 186)
-      } else { g.fillStyle = '#7d8a90'; g.font = '700 18px ' + FONT; g.fillText(phase === 'idle' ? 'STANDBY' : 'NO TIMER', 32, 185) }
-      if (m.alarm && Math.sin(now / 90) > -.2) {
-        g.fillStyle = 'rgba(255,60,70,.5)'; rr(g, 12, 12, 276, 196, 8); g.fill()
-        g.fillStyle = '#fff'; g.font = '800 30px ' + FONT; g.fillText('TIME UP', 36, 112)
-      }
-      if (m.referred) {
-        g.fillStyle = 'rgba(15,27,34,.86)'; rr(g, 12, 12, 276, 196, 8); g.fill()
-        g.fillStyle = '#f6b72a'; g.font = '800 28px ' + FONT; g.fillText('CASE', 36, 96); g.fillText('REFERRED', 36, 130)
-      }
-    })
-  }
-  function ecg(p) {
-    const b = (c, w) => Math.exp(-(((p - c) / w) ** 2))
-    return .1 * b(.12, .03) - .14 * b(.23, .01) + 1 * b(.25, .012) - .28 * b(.275, .012) + .22 * b(.5, .05)
-  }
-  function trayTop(g) {
-    g.fillStyle = '#5e86ad'; rr(g, 6, 6, 188, 118, 6); g.fill()
-    const tk = S.taken
-    const tool = (x, y, l, c, w = 5) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y); g.stroke() }
-    if (!tk.scalpel) { tool(18, 24, 50, '#d5dde0'); tool(64, 24, 14, '#f4f8f9', 6) }
-    tool(18, 44, 58, '#aab5b9'); g.strokeStyle = '#aab5b9'; g.lineWidth = 3; g.beginPath(); g.arc(14, 44, 6, 0, TAU); g.stroke()
-    tool(18, 64, 52, '#c4cdd1'); g.beginPath(); g.arc(14, 61, 5, 0, TAU); g.arc(14, 69, 5, 0, TAU); g.stroke()
-    g.fillStyle = '#e4eaec'; rr(g, 100, 18, 40, 22, 6); g.fill(); g.fillStyle = '#3d4a50'; rr(g, 136, 22, 14, 14, 3); g.fill()
-    if (!tk.bandage) { g.save(); g.translate(150, 90); plaster(g, 1); g.restore() }
-    g.fillStyle = '#f6f8f8'; rr(g, 96, 58, 34, 26, 4); g.fill(); g.strokeStyle = '#d9e1e4'; g.lineWidth = 1; g.stroke()
-    g.fillStyle = '#d99a12'; for (let i = 0; i < 4; i++) { rr(g, 22 + i * 12, 88, 6, 20, 2); g.fill() }
-  }
-  function backTop(g) {
-    g.fillStyle = 'rgba(255,255,255,.18)'; rr(g, 10, 10, 220, 140, 8); g.fill()
-    g.strokeStyle = '#d5dde0'; g.lineCap = 'round'
-    for (let i = 0; i < 6; i++) { g.lineWidth = 4; g.beginPath(); g.moveTo(24 + i * 30, 26); g.lineTo(24 + i * 30, 80); g.stroke() }
-    g.fillStyle = '#e8edef'; rr(g, 30, 96, 70, 40, 6); g.fill(); rr(g, 120, 96, 90, 40, 6); g.fill()
-    g.fillStyle = '#3d68d8'; disc(g, 160, 116, 10); g.fill()
-  }
-  function cabinet(a, b, z0, z1, f) {
-    const d = norm([b[0] - a[0], b[1] - a[1], 0])
-    mapTo([a[0], a[1], z1], mul(d, .01), [0, 0, -.01], g => {
-      g.fillStyle = tone('#c4d6dc', f); rr(g, 10, 12, 125, 300, 6); g.fill(); rr(g, 145, 12, 125, 300, 6); g.fill()
-      g.fillStyle = tone('#9aa8ad', f)
-      for (const y of [90, 170, 250]) { g.fillRect(14, y, 117, 4); g.fillRect(149, y, 117, 4) }
-      const boxes = ['#3d68d8', '#e0464f', '#f6b72a', '#2f8f83', '#ffffff', '#7650d8']
-      for (let s = 0; s < 3; s++) for (let i = 0; i < 6; i++) {
-        g.fillStyle = tone(boxes[(i + s * 2) % 6], f * .95); g.fillRect(18 + i * 41 + (i > 2 ? 18 : 0), 58 + s * 80, 30, 32)
-      }
-      g.fillStyle = tone('#ffffff', f, .25)
-      g.beginPath(); g.moveTo(20, 300); g.lineTo(80, 20); g.lineTo(100, 20); g.lineTo(40, 300); g.fill()
-      g.fillStyle = tone('#d5dde0', f); g.fillRect(10, 330, 260, 60)
-      g.fillStyle = tone('#9aa8ad', f); rr(g, 120, 350, 40, 8, 4); g.fill()
-    })
-  }
   function consoleFace(a, b, z0, z1, f) {
     const d = norm([b[0] - a[0], b[1] - a[1], 0])
     mapTo([a[0], a[1], z1], mul(d, .01), [0, 0, -.01], g => {
@@ -1087,43 +1417,78 @@ const theatre = (() => {
       g.fillStyle = tone('#7d8a90', f); g.font = '700 14px ' + FONT; g.fillText('CONSOLE', 44, 100)
     })
   }
-  function lamp() {
-    const k = 1 - Math.exp(-dt * 3.5)
-    for (let i = 0; i < 3; i++) lampAim[i] += (S.lamp[i] - lampAim[i]) * k
-    const off = site.lamp || [.75, .75]
-    for (let i = 0; i < 2; i++) lampOff[i] += (off[i] - lampOff[i]) * k
-    lampPower += (S.lampOn - lampPower) * (1 - Math.exp(-dt * 8))
-    const head = add(lampAim, [lampOff[0], lampOff[1], 2.5]), mount = [7.8, 6.6, 9.5], j = [7.8, 6.6, 7.0]
-    rod(mount, j, .09, '#b7c2c6', { bias: 1 })
-    ball(j, .17, '#9aa8ad', { bias: 1 })
-    const top = add(head, [0, 0, .5])
-    rod(j, top, .1, '#c9d2d5', { bias: 1 })
-    cyl(head[0], head[1], head[2], .92, .3, '#eef2f3', {
-      bias: 1, lid: (x, y, z, r) => mapTo([x, y, z], [.01, 0, 0], [0, .01, 0], g => {
-        g.strokeStyle = 'rgba(120,135,140,.5)'; g.lineWidth = 3; disc(g, 0, 0, 62); g.stroke(); disc(g, 0, 0, 34); g.stroke()
-        g.fillStyle = '#d99a12'; disc(g, 0, 0, 12); g.fill()
-      }),
+  function link(a, b, radius, colour, trim = '#47979b') {
+    group(() => {
+      rod(a, b, radius, colour)
+      rod(mixP(a, b, .16), mixP(a, b, .84), radius * 1.12, colour, { bias: .4 })
+      for (const l of [.147, .829]) {
+        rod(mixP(a, b, l), mixP(a, b, l + .027), radius * 1.155, trim, { cap: 'butt', bias: 1.2 })
+      }
     })
-    ball(top, .16, '#c9d2d5', { bias: 1 })
+  }
+  function lamp() {
+    const k = reducedMotion.matches || held != null ? 1 : 1 - Math.exp(-dt * 5)
+    const side = phase !== 'idle' && site === SITES.arm
+    const off = side ? [1.45, -1, 4.68] : [.04, 1.01, 3.98]
+    if (free?.phase === 'operating') off[2] += .63
+    const park = S.robot ? 1 : S.scope
+    const aim = mixP(add(S.lamp, off), [2.85, 3.16, 7.24], park)
+    for (let i = 0; i < 3; i++) {
+      lampAim[i] += (S.lamp[i] - lampAim[i]) * k
+      lampHead[i] += (aim[i] - lampHead[i]) * k
+    }
+    lampPower += (S.lampOn * (1 - park) - lampPower) * k
+
+    // A counterbalanced swing arm, attached to the back wall. Its shoulder
+    // and elbow stay above the team's sight line as it tracks the field.
+    const foot = [.3, .3, 4.98], pivot = [1.13, 1.13, 6.09]
+    softBox(.016, .016, 4.37, .5, .5, 1.02, '#aac6cf', .08)
+    ball(foot, .253, '#496779')
+    link(foot, pivot, .16, '#d6e2e8')
+    const n = norm(sub(lampHead, lampAim))
+    const top = add(lampHead, mul(n, .378))
+    const rail = (top[0] + top[1]) * .295 + .44
+    const elbow = [rail, rail + .26, mix(pivot[2], top[2], .57) + .68]
+    link(pivot, elbow, .126, '#d8e6e9')
+    link(elbow, top, .106, '#e3edf0')
+    for (const joint of [pivot, elbow]) {
+      ball(joint, .218, '#587983', { bias: .2 })
+      ball(add(joint, [0, .087, .084]), .157, '#c8dee1', { bias: .4 })
+    }
+
+    const u = norm(cross([0, 1, 0], n)), v = cross(n, u)
+    const [x, y, z] = lampHead
+    const ring = [x, y, z - .118]
+    group(() => {
+      rod(add(ring, [0, 0, -.32]), ring, .07, '#70b9bf')
+      cyl(x, y, z - .148, .725, .075, '#86c6c5', { top: '#d0efed', shade: 1.1 })
+      cyl(x, y, z - .072, .764, .108, '#b4c9d2', { top: '#9bb5c1', bias: .1 })
+      put([x - .9, y - .9, z - .2], [x + .9, y + .9, z + .2], () => {
+        mapTo(add(lampHead, mul(n, .069)), mul(u, .01), mul(v, .01),
+          () => equipment.lamp(lampPower, cam.s > 36))
+      }, .37)
+      rod(add(lampHead, mul(n, .089)), top, .123, '#95b0ba', { bias: .64 })
+      ball(top, .161, '#3b7885', { bias: .73 })
+    }, 1)
   }
   function lampLight() {
     if (lampPower < .02) return
-    const head = add(lampAim, [lampOff[0], lampOff[1], 2.5]), target = lampAim
+    const head = add(lampHead, [0, 0, -.13]), target = lampAim
     // the beam is the convex hull of the lamp rim and the pool of light on the patient
     const pts = []
     for (let i = 0; i < 20; i++) {
       const a = TAU * i / 20
-      pts.push(P(head[0] + Math.cos(a) * .9, head[1] + Math.sin(a) * .9, head[2]))
+      pts.push(P(head[0] + Math.cos(a) * .7, head[1] + Math.sin(a) * .7, head[2]))
       pts.push(P(target[0] + Math.cos(a) * 1.05, target[1] + Math.sin(a) * 1.05, target[2]))
     }
     ctx.save(); ctx.globalCompositeOperation = 'lighter'
     const hs = Pv(head), ts = Pv(target)
     const g = ctx.createLinearGradient(hs[0], hs[1], ts[0], ts[1])
-    g.addColorStop(0, 'rgba(255,248,225,' + .1 * lampPower + ')'); g.addColorStop(1, 'rgba(255,248,225,' + .02 * lampPower + ')')
+    g.addColorStop(0, 'rgba(255,248,225,' + .066 * lampPower + ')'); g.addColorStop(1, 'rgba(255,248,225,' + .02 * lampPower + ')')
     path(convex(pts)); ctx.fillStyle = g; ctx.fill()
     mapTo(target, [1.25, 0, 0], [0, 1.25, 0], q => {
       const gr = q.createRadialGradient(0, 0, 0, 0, 0, 1)
-      gr.addColorStop(0, 'rgba(255,246,214,' + .2 * lampPower + ')'); gr.addColorStop(1, 'rgba(255,246,214,0)')
+      gr.addColorStop(0, 'rgba(255,246,214,' + .144 * lampPower + ')'); gr.addColorStop(1, 'rgba(255,246,214,0)')
       q.fillStyle = gr; disc(q, 0, 0, 1); q.fill()
     })
     ctx.restore()
@@ -1199,134 +1564,54 @@ const theatre = (() => {
     for (const w of WALLS) {
       if (!faces([w.n[0], w.n[1], 0])) continue
       const [pts] = wallSlab(w, WALL_H)
-      drawPrism(pts, 0, WALL_H, '#e1e7e9', { flat: true, top: '#cfd8db' })
-      const f = lit([w.n[0], w.n[1], 0])
+      drawPrism(pts, 0, WALL_H, '#a8c4cd', { flat: true, top: '#eef9fb' }, back)
+      const f = .68 + .31 * lit([w.n[0], w.n[1], 0])
       mapTo([w.o[0] + w.n[0] * .005, w.o[1] + w.n[1] * .005, WALL_H], [w.d[0] * .01, w.d[1] * .01, 0], [0, 0, -.01], g => {
         const T = (c, a = 1) => tone(c, f, a)
-        g.fillStyle = T('#d2dcdf'); g.fillRect(0, 430, 1600, 110)
-        g.fillStyle = T('#b9c5c9'); g.fillRect(0, 424, 1600, 8)
-        g.fillStyle = T('#c6d0d3'); g.fillRect(0, 528, 1600, 12)
+        room.panels(T)
         w.art(g, T)
-      })
+      }, back)
     }
   }
   function wallStubs() {
     for (const w of WALLS) {
       if (faces([w.n[0], w.n[1], 0])) continue
-      const [pts] = wallSlab(w, .6)
-      prism(pts, 0, .6, '#d4dcdf', { flat: true, top: '#c3cdd0' })
+      const [pts] = wallSlab(w, .41)
+      prism(pts, 0, .41, '#c2d6da', { flat: true, top: '#effbfa' })
     }
   }
   function drawFloor() {
-    drawPrism([[0, 0], [16, 0], [16, 16], [0, 16]], -.5, 0, '#c4ced2', { flat: true, top: '#e8edef' })
-    ctx.fillStyle = tone('#dce3e6')
-    for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) {
-      if ((i + j) & 1) continue
-      path([P(i, j, 0), P(i + 1, j, 0), P(i + 1, j + 1, 0), P(i, j + 1, 0)]); ctx.fill()
+    if (free?.phase !== 'operating') {
+      // The cutaway is a physical miniature, casting a short contact shadow
+      // and a soft, wider penumbra on the page below.
+      back.save()
+      back.shadowColor = '#1a485c55'
+      back.shadowBlur = cam.s * dpr * 1.26
+      back.shadowOffsetY = cam.s * dpr * .55
+      fill([P(0, 0, -.38), P(16, 0, -.38), P(16, 16, -.38), P(0, 16, -.38)], '#72959d', false, back)
+      back.shadowColor = '#12344766'
+      back.shadowBlur = cam.s * dpr * .48
+      back.shadowOffsetY = cam.s * dpr * .22
+      back.fill()
+      back.restore()
     }
-    mapTo([0, 0, .002], [.01, 0, 0], [0, .01, 0], g => {
-      g.strokeStyle = 'rgba(47,143,131,.45)'; g.lineWidth = 5; g.setLineDash([26, 14])
-      rr(g, 310, 380, 1080, 820, 30); g.stroke(); g.setLineDash([])
-      g.fillStyle = 'rgba(47,143,131,.06)'; g.fill()
-    })
+    const base = [[-.3, -.3], [16.3, -.3], [16.3, 16.3], [-.3, 16.3]]
+    drawPrism(base, -.53, -.39, '#587780', { flat: true, noTop: true }, back)
+    drawPrism(base, -.39, 0, '#9bb6be', { flat: true, top: '#e1ebee' }, back)
+    mapTo([0, 0, .002], [.01, 0, 0], [0, .01, 0], room.floor, back)
   }
   function leftWall(g, T) {
-    // double doors
-    const dx = 230
-    g.fillStyle = T('#aab5b9'); g.fillRect(dx - 10, 160, 380, 380)
-    for (const k of [0, 1]) {
-      const x = dx + k * 182
-      g.fillStyle = T('#e9eef0'); g.fillRect(x, 172, 176, 368)
-      g.fillStyle = T('#b9c5c9'); g.fillRect(x, 470, 176, 70)
-      g.fillStyle = T('#2b3f4b'); disc(g, x + 88, 260, 36); g.fill()
-      g.fillStyle = T('#ffffff', .18); g.beginPath(); g.arc(x + 88, 260, 30, PI * 1.1, PI * 1.6); g.lineTo(x + 88, 260); g.fill()
-      g.strokeStyle = T('#9aa8ad'); g.lineWidth = 6; disc(g, x + 88, 260, 38); g.stroke()
-      g.fillStyle = T('#c9d2d5'); g.fillRect(x + (k ? 14 : 132), 320, 30, 60)
-    }
-    // sign above
-    g.fillStyle = T('#2c3a40'); rr(g, dx + 60, 80, 250, 60, 10); g.fill()
-    const on = phase !== 'idle'
-    g.fillStyle = on ? '#ff4d5a' : T('#5a2228'); rr(g, dx + 196, 92, 100, 36, 8); g.fill()
-    if (on) { g.shadowColor = '#ff4d5a'; g.shadowBlur = 18; g.fill(); g.shadowBlur = 0 }
-    g.fillStyle = on ? '#fff' : T('#a7868a'); g.font = '800 20px ' + FONT; g.fillText('IN USE', dx + 210, 117)
-    g.fillStyle = T('#e9eef0'); g.font = '700 22px ' + FONT; g.fillText('THEATRE 3', dx + 72, 118)
-    // clock
-    clockFace(g, T, 750, 110, 44)
-    // whiteboard: today's list
-    const bx = 960, by = 100
-    g.fillStyle = T('#aab5b9'); rr(g, bx, by, 540, 290, 8); g.fill()
-    g.fillStyle = T('#fbfcfc'); rr(g, bx + 8, by + 8, 524, 258, 4); g.fill()
-    g.fillStyle = T('#9aa8ad'); g.fillRect(bx + 20, by + 272, 500, 10)
-    for (const [i, c] of ['#1f4fa8', '#e0464f', '#2f8f83'].entries()) { g.fillStyle = T(c); rr(g, bx + 40 + i * 50, by + 266, 38, 8, 3); g.fill() }
-    g.fillStyle = T('#1f4fa8'); g.font = '800 24px ' + FONT; g.fillText("TODAY'S LIST", bx + 24, by + 42)
-    g.font = '600 15px ' + FONT; g.fillStyle = T('#5a6f70'); g.fillText('Theatre 3', bx + 420, by + 40)
-    rows.forEach((r, i) => {
-      const y = by + 66 + i * 28
-      if (r.state === 'now') { g.fillStyle = T('#fff3c4'); g.fillRect(bx + 16, y - 4, 508, 26) }
-      g.fillStyle = T('#2c3a40'); g.font = '700 17px ' + FONT; g.fillText(String(i + 1), bx + 26, y + 15)
-      g.font = '600 17px ' + FONT; g.fillText(r.topic, bx + 52, y + 15)
-      if (r.name) {
-        g.fillStyle = T(r.color); rr(g, bx + 330, y - 1, 180, 22, 11); g.fill()
-        g.fillStyle = r.ink === '#ffffff' ? T('#ffffff') : T(r.ink); g.font = '700 14px ' + FONT; g.fillText(r.name, bx + 344, y + 15)
-      } else if (r.state === 'miss') {
-        g.strokeStyle = T('#9aa8ad'); g.lineWidth = 2; g.setLineDash([6, 5]); rr(g, bx + 330, y - 1, 180, 22, 11); g.stroke(); g.setLineDash([])
-        g.fillStyle = T('#7d8a90'); g.font = '600 14px ' + FONT; g.fillText(r.miss || 'Referred', bx + 344, y + 15)
-      } else if (r.state === 'now') {
-        g.fillStyle = T('#d99a12'); g.font = '800 15px ' + FONT; g.fillText('IN THEATRE ▸', bx + 344, y + 15)
-      }
-    })
-  }
-  function clockFace(g, T, x, y, r) {
-    g.fillStyle = T('#ffffff'); disc(g, x, y, r); g.fill()
-    g.strokeStyle = T('#3a464c'); g.lineWidth = 6; g.stroke()
-    g.lineWidth = 2
-    for (let i = 0; i < 12; i++) { const a = i * PI / 6; g.beginPath(); g.moveTo(x + Math.cos(a) * r * .78, y + Math.sin(a) * r * .78); g.lineTo(x + Math.cos(a) * r * .9, y + Math.sin(a) * r * .9); g.stroke() }
-    const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, h = d.getHours() % 12 + m / 60
-    const hand = (a, l, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.sin(a) * l, y - Math.cos(a) * l); g.stroke() }
-    hand(h / 12 * TAU, r * .5, 4, T('#2c3a40')); hand(m / 60 * TAU, r * .75, 3, T('#2c3a40')); hand(d.getSeconds() / 60 * TAU, r * .8, 1.5, '#e0464f')
+    room.left(T, phase !== 'idle', rows, new Date())
   }
   function backWall(g, T) {
-    // lightbox with today's film
-    g.fillStyle = T('#e9eef0'); rr(g, 90, 110, 250, 200, 8); g.fill()
-    g.strokeStyle = T('#aab5b9'); g.lineWidth = 3; g.stroke()
-    g.fillStyle = '#e8f3fb'; g.fillRect(100, 120, 230, 180)
-    g.save(); g.translate(110, 128); g.fillStyle = '#152430'; g.fillRect(0, 0, 210, 164); xray(g, film); g.restore()
-    g.fillStyle = T('#aab5b9'); rr(g, 190, 100, 50, 12, 3); g.fill()
-    // observation gallery
-    const gx = 460, gy = 50, gw = 620, gh = 215
-    g.fillStyle = T('#55646a'); rr(g, gx - 14, gy - 14, gw + 28, gh + 34, 10); g.fill()
-    const glass = g.createLinearGradient(0, gy, 0, gy + gh)
-    glass.addColorStop(0, T('#2b3f4b')); glass.addColorStop(1, T('#45606e'))
-    g.fillStyle = glass; g.fillRect(gx, gy, gw, gh)
-    g.fillStyle = T('#22323b'); g.fillRect(gx, gy + gh - 50, gw, 50)
-    const people = ['#d9a37e', '#8d5a3c', '#f0c7a2', '#b97a56', '#e3b08c', '#6b4430']
-    const coats = ['#f3f6f7', '#78acd8', '#f3f6f7', '#2f8a86', '#f3f6f7', '#e07a8a']
-    for (let i = 0; i < 6; i++) {
-      const x = gx + 60 + i * 100, ph = i * 1.7
-      const hop = S.cheer * Math.abs(Math.sin(now / 160 + ph)) * 18 + Math.sin(now / 1300 + ph) * 1.5
-      const y = gy + 150 - hop
-      g.fillStyle = T(coats[i]); rr(g, x - 32, y + 18, 64, 70, 22); g.fill()
-      if (S.cheer > 0) {
-        g.strokeStyle = T(coats[i]); g.lineWidth = 12; g.lineCap = 'round'
-        for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x + s * 24, y + 30); g.lineTo(x + s * (30 + 6 * Math.sin(now / 120 + ph)), y - 26 * S.cheer); g.stroke() }
-      }
-      g.fillStyle = T(people[i]); disc(g, x, y, 21); g.fill()
-      g.fillStyle = T('#1f2d33'); for (const s of [-1, 1]) { disc(g, x + s * 7, y - 2, 2.4); g.fill() }
-      if (S.cheer > 0) { g.strokeStyle = T('#1f2d33'); g.lineWidth = 2; g.beginPath(); g.arc(x, y + 5, 7, .2, PI - .2); g.stroke() }
-    }
-    g.fillStyle = T('#ffffff', .1)
-    g.beginPath(); g.moveTo(gx + 40, gy + gh); g.lineTo(gx + 150, gy); g.lineTo(gx + 200, gy); g.lineTo(gx + 90, gy + gh); g.fill()
-    g.beginPath(); g.moveTo(gx + 330, gy + gh); g.lineTo(gx + 440, gy); g.lineTo(gx + 460, gy); g.lineTo(gx + 350, gy + gh); g.fill()
-    g.fillStyle = T('#aab5b9'); g.fillRect(gx - 20, gy + gh + 12, gw + 40, 12)
-    g.fillStyle = T('#7d8a90'); g.font = '700 18px ' + FONT; g.fillText('OBSERVATION', gx + gw / 2 - 64, gy - 26)
+    room.back(T, film, S.cheer, now)
   }
   function rightWall(g, T) {
     g.fillStyle = T('#ffffff'); rr(g, 300, 90, 220, 290, 10); g.fill()
     g.fillStyle = T('#2f8f83'); g.font = '800 26px ' + FONT; g.fillText('WASH', 330, 140); g.fillText('HANDS', 330, 172)
     g.strokeStyle = T('#2f8f83'); g.lineWidth = 6
     for (let i = 0; i < 3; i++) { disc(g, 380 + i * 34, 260, 18); g.stroke() }
-    const gas = [['#ffffff', 'O₂'], ['#1f2d33', 'AIR'], ['#f6b72a', 'VAC']]
-    gas.forEach(([c, t], i) => { g.fillStyle = T('#e9eef0'); rr(g, 800 + i * 90, 240, 70, 90, 8); g.fill(); g.fillStyle = T(c); disc(g, 835 + i * 90, 280, 18); g.fill(); g.fillStyle = T('#5a6f70'); g.font = '700 14px ' + FONT; g.fillText(t, 818 + i * 90, 320) })
+    room.gasRail(T, 800, 240)
   }
   function frontWall(g, T) {
     g.fillStyle = T('#fff3c4'); rr(g, 520, 90, 320, 240, 10); g.fill()
@@ -1338,37 +1623,6 @@ const theatre = (() => {
       g.fillStyle = T('#2c3a40'); g.fillText(t, 596, 182 + i * 38)
     }
   }
-  function xray(g, kind) {
-    g.strokeStyle = 'rgba(235,245,255,.85)'; g.fillStyle = 'rgba(235,245,255,.75)'; g.lineWidth = 3; g.lineCap = 'round'
-    const L = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke() }
-    if (kind === 'skull') {
-      g.beginPath(); g.ellipse(100, 70, 62, 54, 0, PI * .8, PI * 2.25); g.stroke()
-      g.beginPath(); g.ellipse(82, 82, 16, 13, 0, 0, TAU); g.stroke()
-      L([[150, 95], [150, 120], [128, 146], [90, 150], [70, 132]])
-      for (let i = 0; i < 6; i++) { g.fillRect(96 + i * 8, 128, 5, 8) }
-      g.globalAlpha = .4; g.beginPath(); g.ellipse(112, 58, 40, 30, 0, 0, TAU); g.fill(); g.globalAlpha = 1
-    } else if (kind === 'chest') {
-      for (let i = 0; i < 9; i++) g.fillRect(101, 12 + i * 16, 8, 12)
-      for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { g.beginPath(); g.ellipse(105, 40 + i * 18, 74, 22, 0, s < 0 ? PI * 1.05 : PI * 1.55, s < 0 ? PI * 1.45 : PI * 1.95); g.stroke() }
-      L([[40, 22], [100, 32], [160, 22]])
-      g.globalAlpha = .35; g.beginPath(); g.ellipse(118, 110, 30, 26, .4, 0, TAU); g.fill(); g.globalAlpha = 1
-    } else if (kind === 'pelvis') {
-      for (let i = 0; i < 5; i++) g.fillRect(98, 8 + i * 18, 14, 14)
-      g.beginPath(); g.moveTo(98, 98); g.bezierCurveTo(40, 60, 20, 120, 62, 132); g.stroke()
-      g.beginPath(); g.moveTo(112, 98); g.bezierCurveTo(170, 60, 190, 120, 148, 132); g.stroke()
-      disc(g, 72, 138, 12); g.stroke(); disc(g, 138, 138, 12); g.stroke()
-      L([[86, 132], [124, 132]])
-    } else {
-      L([[90, 160], [96, 108]]); L([[118, 160], [114, 108]])
-      for (const [x, y] of [[88, 96], [102, 92], [116, 94], [92, 82], [106, 78], [120, 82]]) { disc(g, x, y, 6); g.fill() }
-      for (let i = 0; i < 5; i++) {
-        const a = -PI / 2 + (i - 2) * .28 - (i === 0 ? .5 : 0), x0 = 104 + (i - 2) * 9, y0 = 72
-        const x1 = x0 + Math.cos(a) * 34, y1 = y0 + Math.sin(a) * 34
-        L([[x0, y0], [x1, y1]]); L([[x1 + Math.cos(a) * 4, y1 + Math.sin(a) * 4], [x1 + Math.cos(a) * (i ? 28 : 20), y1 + Math.sin(a) * (i ? 28 : 20)]])
-      }
-    }
-  }
-
   // ---------- insets ----------
   function endoscope(k, t) {
     const sc = Pv(site.p), w = Math.min(W * .46, 330), h = w * .64
@@ -1484,9 +1738,12 @@ const theatre = (() => {
   }
 
   // ---------- frame ----------
-  let dt = 0, last = performance.now()
+  let dt = 0, last = performance.now(), dirty = true, backdropKey = ''
+  const resetBackdrop = () => { dirty = true; backdropKey = '' }
+  document.fonts?.ready.then(resetBackdrop)
+  reducedMotion.addEventListener('change', resetBackdrop)
   function update(ts) {
-    dt = Math.min(.05, (ts - last) / 1000); last = ts; now = ts
+    dt = clamp((ts - last) / 1000, 0, .09); last = ts; now = ts
     S = fresh()
     let t = 0
     if (act) {
@@ -1517,13 +1774,33 @@ const theatre = (() => {
     if (orbit && !reducedMotion.matches) cam.yaw = YAW + TAU * inOut(span(t, orbit[0], orbit[1]))
     else cam.yaw = YAW
     let zoom = 1, f = ROOM
-    if (phase === 'ask') { zoom = 1.12; f = mixP(ROOM, site.p, .3) }
-    if (act) { zoom = act.def.zoom * (act.def.orbit ? 1 : site.zoom || 1); f = add(site.p, [0, 0, S.lift || 0]) }
-    const target = fit * zoom, k = held != null || reducedMotion.matches ? 1 : 1 - Math.exp(-dt * 3)
+    if (act && free?.phase === 'operating') {
+      zoom = act.def.zoom * (act.def.orbit ? 1 : site.zoom || 1)
+      f = add(site.p, [0, 0, S.lift || 0])
+    }
+    const target = fit * zoom
+    const k = reframe || held != null || reducedMotion.matches || free?.phase === 'results' ? 1 : 1 - Math.exp(-dt * 7)
+    reframe = false
     cam.s += (target - cam.s) * k
     for (let i = 0; i < 3; i++) cam.f[i] += (f[i] - cam.f[i]) * k
-    const cy = free ? (free.top + free.bottom) / 2 / H : .55
-    cam.cy += (cy - cam.cy) * k
+    if (free) {
+      cam.cx += ((free.left + free.width / 2) / W - cam.cx) * k
+      cam.cy += ((free.top + free.height / 2) / H - cam.cy) * k
+    }
+  }
+  // The operating team and instruments animate independently of the walls.
+  // The rear canvas only changes for a new view, a new case, the clock hand
+  // or cheering spectators. Keep the room sharp without repainting it at 60Hz.
+  function drawBackdrop() {
+    const date = Math.floor(Date.now() / 1000)
+    const key = [date, film, phase === 'idle', cam.yaw, cam.s.toFixed(2),
+      ...P(8, 8, 0).map(v => v.toFixed(1)), S.cheer ? now : 0].join()
+    if (key === backdropKey) return
+    backdropKey = key
+    back.setTransform(dpr, 0, 0, dpr, 0, 0)
+    back.clearRect(0, 0, W, H)
+    drawFloor()
+    drawWalls()
   }
   function idleMotion(S) {
     const q = now / 1000
@@ -1536,19 +1813,19 @@ const theatre = (() => {
   function render() {
     setCamera()
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    const bg = ctx.createLinearGradient(0, 0, 0, H)
-    bg.addColorStop(0, '#eef2f3'); bg.addColorStop(1, '#c9d3d6')
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H)
+    ctx.clearRect(0, 0, W, H)
     items = []; shadows = []
     // solid items
     wallStubs()
     furniture()
     patient()
     for (const who of [S.anaes, S.nurse, S.assistant, S.surgeon]) person(who)
-    // static passes
-    drawFloor()
+    drawBackdrop()
+    ctx.save()
+    path([P(0, 0, 0), P(16, 0, 0), P(16, 16, 0), P(0, 16, 0)])
+    ctx.clip()
     for (const s of shadows) s()
-    drawWalls()
+    ctx.restore()
     for (const it of ordered()) it.draw()
     lampLight()
     if (S.light < 1) {
@@ -1564,7 +1841,14 @@ const theatre = (() => {
   }
   function frame(ts) {
     requestAnimationFrame(frame)
-    if (!W) return
+    if (document.hidden || !W || !H || !fit) return
+    if (!dirty) {
+      if (free?.phase === 'results') return
+      const playing = act && !act.finished && held == null
+      if (!playing && reducedMotion.matches && ts - last < 999) return
+      if (!playing && ts - fumbleAt > 700 && ts - last < 1000 / 24 - 1) return
+    }
+    dirty = false
     update(ts)
     render()
   }
@@ -1572,13 +1856,29 @@ const theatre = (() => {
   // ---------- API ----------
   const api = {
     onSound: null,
-    layout(band) {
+    layout(rect) {
       const r = canvas.getBoundingClientRect()
-      W = r.width; H = r.height; dpr = Math.min(2, window.devicePixelRatio || 1)
-      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr)
-      if (band) free = band
-      const top = free?.top ?? 0, bottom = free?.bottom ?? H
-      fit = Math.min(W / (W < 700 ? 12.5 : 18.5), Math.max(200, bottom - top) / 11)
+      // Bound the pixel budget for large high-density screens. Small phone
+      // screens still get up to two physical pixels per CSS pixel.
+      const pixels = r.width * r.height
+      const scale = Math.min(2, window.devicePixelRatio || 1, Math.max(1, Math.sqrt(2500000 / pixels)))
+      if (W !== r.width || H !== r.height || dpr !== scale) {
+        W = r.width; H = r.height; dpr = scale
+        canvas.width = scenery.width = Math.round(W * dpr)
+        canvas.height = scenery.height = Math.round(H * dpr)
+        resetBackdrop()
+        reframe = true
+      }
+      dirty = true
+      free = rect
+      fit = rect.phase === 'operating'
+        ? Math.min(rect.width / 12, rect.height / 10)
+        : Math.min(rect.width / 24.7, rect.height / 19.5)
+      if (!fit) {
+        ctx.clearRect(0, 0, W, H)
+        back.clearRect(0, 0, W, H)
+        resetBackdrop()
+      }
     },
     start(art) {
       site = SITES[SITE_OF[art] || 'abdomen']; film = XRAY[art] || 'pelvis'
@@ -1595,8 +1895,8 @@ const theatre = (() => {
     },
     playing: () => !!act && !act.finished,
     clock(left, total, on) { clockLeft = left; clockTotal = total; clockOn = on },
-    board(list) { rows = list },
-    _seek(ms) { held = ms },
+    board(list) { rows = list; resetBackdrop() },
+    _seek(ms) { held = ms; dirty = true },
     _release() { held = null },
   }
   function play(def, color, done) {

@@ -1,6 +1,7 @@
 """Build a portable Helix preview that can be opened directly in a browser."""
 from base64 import b64encode
 from pathlib import Path
+import re
 
 root = Path(__file__).resolve().parent
 
@@ -18,7 +19,7 @@ def export():
     license_text = "\n".join((root / f).read_text() for f in ("FONT-LICENSE.txt",))
     html = html.replace('<link rel="stylesheet" href="style.css">',
                         f"<!--\n{license_text}\n-->\n<style>{css}</style>")
-    for name in ("demo.js", "theatre.js", "ui.js"):
+    for name in re.findall(r'<script src="([a-z-]+\.js)"></script>', html):
         script = (root / name).read_text()
         html = html.replace(f'<script src="{name}"></script>', f"<script>{script}</script>")
     path = root / "previews" / "Helix.html"

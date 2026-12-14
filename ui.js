@@ -112,27 +112,62 @@ $('#rules').onclick = () => dialog('How to play',
 
 const relaxedBox = $('#relaxed')
 relaxedBox.checked = relaxed
+function showPace() { $('#pace').textContent = relaxed ? 'No timer' : TIME + 's per case' }
+showPace()
 relaxedBox.onchange = () => {
   relaxed = relaxedBox.checked
+  showPace()
   try { localStorage.setItem('helix-relaxed', relaxed ? '1' : '0') } catch {}
 }
 
-// ---------- layout: keep the theatre framed between the cards ----------
-function frame() {
-  const stage = $('#stage').getBoundingClientRect()
-  let top = 60, bottom = stage.height - 10
-  const q = $('#question')
-  if (!q.hidden) {
-    const r = q.getBoundingClientRect()
-    if (r.width > stage.width * .6) top = r.bottom - stage.top + 6
+// ---------- layout ----------
+const fullscreen = $('#fullscreen')
+const root = document.documentElement
+if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
+  fullscreen.hidden = false
+  const expanded = () => document.fullscreenElement || document.webkitFullscreenElement
+  fullscreen.onclick = async () => {
+    try {
+      if (expanded()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+      else await (root.requestFullscreen || root.webkitRequestFullscreen).call(root)
+    } catch {
+      dialog('Full screen unavailable', '<p>This browser blocked full screen. You can still play in this window.</p>')
+    }
   }
-  for (const id of ['#dock', '#reveal', '#fast']) {
-    const el = $(id)
-    if (!el.hidden) bottom = Math.min(bottom, el.getBoundingClientRect().top - stage.top - 6)
+  const changed = () => {
+    fullscreen.title = expanded() ? 'Exit full screen' : 'Enter full screen'
+    fullscreen.setAttribute('aria-label', fullscreen.title)
+    fullscreen.querySelector('use').setAttribute('href', expanded() ? '#contract' : '#expand')
+    frame()
   }
-  theatre.layout({ top, bottom })
+  document.addEventListener('fullscreenchange', changed)
+  document.addEventListener('webkitfullscreenchange', changed)
 }
-addEventListener('resize', frame)
+
+// CSS lays out an empty grid cell for the scene. Measure that cell so the
+// camera follows actual controls, including wrapping, font loads and rotation.
+const stage = $('#stage'), view = $('#view')
+function frame() {
+  if (stage.dataset.scene !== phase) stage.dataset.scene = phase
+  const r = view.getBoundingClientRect(), s = stage.getBoundingClientRect()
+  theatre.layout({ left: r.left - s.left, top: r.top - s.top, width: r.width, height: r.height, phase })
+}
+const observer = new ResizeObserver(frame)
+observer.observe(view)
+observer.observe(stage)
+function fitViewport() {
+  // On some phones the keyboard shrinks only the visual viewport. Respect
+  // pinch zoom instead of resizing the game to compensate for it.
+  const v = window.visualViewport
+  if (v && v.scale === 1) {
+    root.style.setProperty('--height', v.height + 'px')
+    root.style.setProperty('--offset', v.offsetTop + 'px')
+  }
+  frame()
+}
+window.visualViewport?.addEventListener('resize', fitViewport)
+window.visualViewport?.addEventListener('scroll', fitViewport)
+addEventListener('resize', fitViewport)
 
 function board() {
   theatre.board(round.map((q, i) => {
@@ -196,7 +231,7 @@ function dots() {
 
 function enter(el) {
   el.hidden = false
-  if (!reducedMotion.matches) el.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' })
+  if (!reducedMotion.matches) el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 250, easing: 'cubic-bezier(.2,.8,.2,1)' })
 }
 
 // ---------- the round ----------
@@ -210,7 +245,7 @@ function ask(i) {
   $('#error').textContent = ''
   $('#score').hidden = false
   $('#dots').hidden = false
-  enter($('#question')); enter($('#dock'))
+  enter($('#entry'))
   dots(); board()
   theatre.start(q.art)
   frame()
@@ -224,8 +259,7 @@ function finish(answer, status) {
   timer.running = false
   entries[current] = { answer, status, typed: input.value.trim() }
   input.blur()
-  $('#question').hidden = true
-  $('#dock').hidden = true
+  $('#entry').hidden = true
   $('#fast').hidden = false
   dots(); board()
   frame()
@@ -246,7 +280,7 @@ $('form').onsubmit = e => {
   const answer = matchAnswer(round[current], input.value)
   if (!answer) {
     if (!reducedMotion.matches) $('.input').animate([0, -6, 6, -4, 0].map(x => ({ transform: 'translateX(' + x + 'px)' })), { duration: 280 })
-    $('#error').textContent = input.value.trim() ? 'Not on the list. Check the spelling or try another answer.' : 'Type an answer first.'
+    $('#error').textContent = input.value.trim() ? 'Check the spelling or try another answer.' : 'Type an answer first.'
     if (input.value.trim()) theatre.fumble()
     input.focus()
     return
@@ -287,7 +321,7 @@ function reveal(i) {
   if (t) {
     head = '<div class="medal" style="--c:' + t.color + ';--i:' + t.ink + '">' + icon(t.icon) + '</div>' +
       '<div><small>Recovery: ' + t.recovery + '</small><strong>' + t.title + '</strong></div><b class="gain" style="--c:' + t.color + '">+' + t.points + '</b>'
-    const typed = e.typed && e.typed.toLowerCase() !== e.answer.label.toLowerCase() ? ' <span class="small">(you typed “' + esc(e.typed) + '”)</span>' : ''
+    const typed = e.typed && e.typed.toLowerCase() !== e.answer.label.toLowerCase() ? '<span class="small typed">You typed “' + esc(e.typed) + '”</span>' : ''
     body = '<p>Your answer: <strong>' + esc(e.answer.label) + '</strong>' + typed + '</p>' +
       (t === tiers.at(-1) ? '<p class="small">Top procedure. ' + (rarest.length > 1 ? 'Only ' + rarest.length + ' answers earn' : 'This is the only answer that earns') + ' the robot.</p>' :
         '<p class="small">The robot was waiting for ' + rarest.map(esc).join(' or ') + '.</p>')
@@ -299,13 +333,18 @@ function reveal(i) {
   }
   const el = $('#reveal')
   el.innerHTML = '<div class="head">' + head + '</div>' + body +
-    '<details><summary>All ' + q.answers.length + ' accepted answers</summary>' + answerKey(q, e.answer?.label) + '</details>' +
-    '<button class="primary" id="next">' + (last ? 'See the list' : 'Next case') + icon('arrow') + '</button>'
+    '<button id="answers">' + icon('list') + 'All ' + q.answers.length + ' accepted answers' + icon('chevron') + '</button>' +
+    '<button class="primary" id="next">' + (last ? 'See results' : 'Next case') + icon('arrow') + '</button>'
   enter(el)
   frame()
-  el.querySelector('details').ontoggle = frame
+  $('#answers').onclick = () => showAnswers(i)
   $('#next').onclick = () => last ? results() : ask(i + 1)
   $('#next').focus({ preventScroll: true })
+}
+
+function showAnswers(i) {
+  const q = round[i]
+  dialog('Case ' + (i + 1) + ' · ' + q.name, '<p class="prompt">' + esc(q.prompt) + '</p>' + answerKey(q, entries[i].answer?.label))
 }
 
 function rankName() { return rankFor(career.points).rank.name }
@@ -319,6 +358,8 @@ function results() {
   phase = 'results'
   $('#reveal').hidden = true
   $('#start').hidden = true
+  $('#score').hidden = true
+  $('#dots').hidden = true
   dots(); board()
   theatre.idle()
   frame()
@@ -333,26 +374,25 @@ function results() {
   const answered = entries.filter(e => e.answer)
   const best = answered.reduce((d, e) => Math.max(d, tiers.indexOf(e.answer.tier)), -1)
   const sheet = $('#results .sheet')
-  sheet.innerHTML = '<p class="when">' + dateLabel + ' · Theatre list</p>' +
+  sheet.innerHTML = '<div class="summary"><p class="when">' + icon('calendar') + dateLabel + ' · Theatre list</p>' +
     '<h2 class="total">' + points(total()) + ' <span>/ ' + points(maximum) + ' pts</span></h2>' +
     '<p class="lede">' + (best < 0 ? 'No operations this time. Try again for a rare answer.' :
-      answered.length + ' of ' + round.length + ' patients treated. Best: ' + badge(tiers[best])) + '</p>' +
-    '<ol class="schedule">' + entries.map((e, i) => {
+      answered.length + ' of ' + round.length + ' patients treated. Best: ' + badge(tiers[best])) + '</p></div>' +
+    '<div class="case-list"><h3>Case breakdown <small>Select a case to review</small></h3><ol class="schedule">' + entries.map((e, i) => {
       const t = e.answer?.tier
       return '<li><button data-i="' + i + '" aria-label="Case ' + (i + 1) + ', ' + esc(round[i].name) + ': ' + (t ? t.name + ', ' + t.points + ' points' : e.status === 'timeout' ? 'out of time' : 'referred') + '. Show answers">' +
         '<b>' + (i + 1) + '</b><span><strong>' + esc(round[i].name) + '</strong><small>' + esc(e.answer ? e.answer.label : round[i].topic) + '</small></span>' +
-        (t ? badge(t) : '<span class="badge ghost">' + (e.status === 'timeout' ? 'Walked out' : 'Referred') + '</span>') + '</button></li>'
-    }).join('') + '</ol>' +
-    '<div class="career">' + careerCard(gained) + (gained || career.lastDay !== day ? '' : '<p class="small">Career points count once a day. This round was practice.</p>') + '</div>' +
+        (t ? badge(t) : '<span class="badge ghost">' + (e.status === 'timeout' ? 'Walked out' : 'Referred') + '</span>') +
+        '<i class="mini-case" style="--c:' + (t?.color || '#e7eeee') + ';--i:' + (t?.ink || '#52666a') + '">' +
+        icon(t?.icon || (e.status === 'timeout' ? 'clock' : 'skipIcon')) + (t?.points || 0) + '</i></button></li>'
+    }).join('') + '</ol></div>' +
+    '<div class="career">' + careerCard(gained) + '</div>' +
     '<div class="actions"><button id="share">' + icon('copy') + 'Copy</button><button class="primary" id="replay">' + icon('again') + 'Play again</button></div>' +
     '<p class="next">' + icon('clock') + 'New list in <span id="countdown"></span></p>'
   enter($('#results'))
   clock()
   sheet.querySelectorAll('.schedule button').forEach(b => {
-    b.onclick = () => {
-      const i = +b.dataset.i, q = round[i]
-      dialog('Case ' + (i + 1) + ' · ' + q.name, '<p class="prompt">' + esc(q.prompt) + '</p>' + answerKey(q, entries[i].answer?.label))
-    }
+    b.onclick = () => showAnswers(+b.dataset.i)
   })
   $('#share').onclick = async () => {
     try { await navigator.clipboard.writeText(shareText()); $('#share').innerHTML = icon('copy') + 'Copied' }
@@ -380,4 +420,4 @@ $('#play').onclick = restart
 dots(); board()
 theatre.start(round[0].art)
 theatre.idle()
-frame()
+fitViewport()
