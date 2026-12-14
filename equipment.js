@@ -1,7 +1,8 @@
 // Artwork mounted on the 3D equipment. Dimensions use hundredths of one
 // world unit unless stated otherwise, independent of camera and pixel ratio.
 function createEquipment(paint) {
-  const { g, tone, local, oval, path, linear, gradient, panel, label } = paint
+  const { g, tone, local, oval, path, linear, gradient, panel, label, jar } = paint
+  const self = { jars: [] }
   const TAU = Math.PI * 2
   const steel = (x, w) => linear(x, 0, x + w, 0, [[0, '#829fac'], [.3, '#e5f0f4'],
     [.55, '#fff'], [.7, '#bacfd7'], [1, '#79919e']])
@@ -213,6 +214,9 @@ function createEquipment(paint) {
       for (const i of [0, 1]) {
         const y = 76 + 75 * i
         for (let j = 0; j < 5; j++) {
+          // The player's best specimens take the top shelves first.
+          const found = self.jars[i * 10 + n * 5 + j]
+          if (found) { jar(14 + j * 29, y - 34.5, .66, specimenById[found.id], found.gilded); continue }
           const x = 16 + j * 29, k = (i * 3 + j + n) % 5
           const h = [43, 33, 51, 38, 31][k]
           const col = packs[k]
@@ -287,6 +291,6 @@ function createEquipment(paint) {
     for (const x of [17, 105]) panel(x, 7, 8, 17, 2, '#bec5cc')
   }
 
-  return { lamp, anaesthesia, cartSide, monitor, ivBag, tray,
-    cupboard, cupboardsBelow, basin, disposal, firstAidCase }
+  return Object.assign(self, { lamp, anaesthesia, cartSide, monitor, ivBag, tray,
+    cupboard, cupboardsBelow, basin, disposal, firstAidCase })
 }

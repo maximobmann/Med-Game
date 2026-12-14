@@ -2121,6 +2121,8 @@ const theatre = (() => {
     playing: () => !!act && !act.finished,
     night(on) { night = !!on; resetBackdrop() },
     clock(left, total, on) { clockLeft = left; clockTotal = total; clockOn = on },
+    // Up to twenty specimen jars for the supply cupboard, best first.
+    shelf(list) { equipment.jars = list.slice(0, 20) },
     board(list) { rows = list; resetBackdrop() },
     _seek(ms) { held = ms; dirty = true },
     _release() { held = null },

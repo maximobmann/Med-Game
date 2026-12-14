@@ -5,20 +5,24 @@ const points = n => n.toLocaleString('en-US')
 const modal = $('#modal')
 const input = $('#answer')
 const TIME = 30
-const roundDate = new Date()
-const dateLabel = roundDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-const day = Math.floor((Date.now() - Date.UTC(2026, 11, 13)) / 86400000)
-const round = dailyCases(day)
+const today = dayNumber()
+// The list being played: today's ranked list, an archived day, or practice.
+// The first finished round of each day banks; later rounds are practice.
+let playDay = today, mode = 'ranked'
+let round = dailyCases(playDay)
+let dateLabel = dayLabel(playDay)
 const maximum = tiers.at(-1).points * round.length
 let entries = round.map(() => ({}))
 let current = 0, phase = 'start', shown = 0
 let relaxed = false
 try { relaxed = localStorage.getItem('helix-relaxed') === '1' } catch {}
-
-// Career: points bank once per UTC day, so replays are practice.
-let career = { points: 0, lastDay: null, robots: 0 }
-try { career = { ...career, ...JSON.parse(localStorage.getItem('helix-career') || '{}') } } catch {}
-function saveCareer() { try { localStorage.setItem('helix-career', JSON.stringify(career)) } catch {} }
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} },
+}
+const player = () => account.profile
+const banks = () => mode !== 'practice'
+const outcome = e => e.answer ? tiers.indexOf(e.answer.tier) : e.status === 'timeout' ? -2 : -1
 
 // ---------- sound ----------
 let audio, sound = false
@@ -89,33 +93,32 @@ const badge = t => '<span class="badge" style="--c:' + t.color + ';--i:' + t.ink
 const procedureList = () => tiers.map(t =>
   '<li style="--c:' + t.color + ';--i:' + t.ink + '"><i>' + icon(t.icon) + '</i><strong>' + t.name + '</strong><span>' + t.note + '</span><b>' + t.points + '</b></li>').join('')
 $('#procedures').innerHTML = procedureList()
-$('.when time').textContent = dateLabel
 
 const scoreEndpoint = document.querySelector('meta[name="helix-scores"]')?.content
-if (scoreEndpoint) $('.when span').textContent = 'Anonymous scores'
 function careerCard(gained) {
-  const r = rankFor(career.points)
-  const into = r.next ? (career.points - r.rank.points) / (r.next.points - r.rank.points) : 1
-  const caption = r.next ? points(r.next.points - career.points) + ' pts to ' + r.next.name : 'Highest rank reached'
-  const practice = gained === 0 && career.lastDay === day
+  const banked = careerPoints(player())
+  const r = rankFor(banked)
+  const into = r.next ? (banked - r.rank.points) / (r.next.points - r.rank.points) : 1
+  const caption = r.next ? points(r.next.points - banked) + ' pts to ' + r.next.name : 'Highest rank reached'
+  const practice = gained === 0
   return '<button class="rank" aria-label="Career ranks. Current rank ' + r.rank.name + '">' +
     '<small>Your rank</small><strong>' + r.rank.name + '</strong>' +
     (gained ? '<b>+' + points(gained) + '</b>' : practice ? '<b>Practice</b>' : '') + icon('chevron') + '</button>' +
     '<div class="bar"><i style="width:' + (into * 100).toFixed(1) + '%"></i></div>' +
-    '<p class="small">' + points(career.points) + ' banked · ' + caption + '</p>'
+    '<p class="small">' + points(banked) + ' banked · ' + caption + '</p>'
 }
-$('#career').innerHTML = careerCard(career.lastDay === day ? 0 : undefined)
-document.addEventListener('click', e => {
-  if (!e.target.closest('.rank')) return
-  const current = rankFor(career.points).rank
-  dialog('Career ranks', '<p>Your first round each UTC day counts towards your career. Practice rounds don’t add points.</p>' +
+function openCareer() {
+  const current = rankFor(careerPoints(player())).rank
+  dialog('Career ranks', '<p>The first round you finish on each list counts towards your career, today’s or an archived one. Replays are practice and don’t add points.</p>' +
     '<ol class="ladder">' + ranks.map((r, i) => '<li' + (current === r ? ' aria-current="step"' : '') + '><span>' +
       (i + 1) + '</span><strong>' + r.name + '</strong><span>' + points(r.points) + ' pts</span></li>').join('') +
       '</ol><p class="small">Ranks reflect game progress only. They don’t measure medical qualifications.</p>')
-})
+}
+document.addEventListener('click', e => { if (e.target.closest('.rank')) openCareer() })
 
 function comparison(value, entry) {
   const box = $('.comparison')
+  const endpoint = playDay === today ? scoreEndpoint : null
   const reference = distribution(round)
   const model = compareScores(reference, value)
   let busy = false
@@ -135,10 +138,11 @@ function comparison(value, entry) {
         'This reference assumes every listed answer is equally likely, with seven correct answers. Its average is ' + Math.round(model.mean) + ' points. It is not a player ranking.'
       dialog('Score comparison', '<p><strong>' + title + ' · ' + points(value) + ' pts</strong></p>' + chart.replaceAll('sea', 'seaDialog') +
         message + '<p>' + details + '</p><p class="small">' +
-        (scoreEndpoint ? 'Only the first round on each browser counts. This includes timed and relaxed play on this server. A shared curve appears once two different totals are available.' :
+        (endpoint ? 'Only the first round on each browser counts. This includes timed and relaxed play on this server. A shared curve appears once two different totals are available.' :
+          playDay !== today ? 'Archived lists compare against the reference model only.' :
           'This copy runs without a shared scoreboard. The hosted game can compare first rounds across players.') + '</p>' +
-        (scoreEndpoint ? '<button class="primary" id="refreshScores">Refresh scores</button>' : ''))
-      if (scoreEndpoint) $('#refreshScores').onclick = () => { modal.close(); load() }
+        (endpoint ? '<button class="primary" id="refreshScores">Refresh scores</button>' : ''))
+      if (endpoint) $('#refreshScores').onclick = () => { modal.close(); load() }
     }
   }
   async function load() {
@@ -149,7 +153,7 @@ function comparison(value, entry) {
     const timeout = setTimeout(() => controller.abort(), 5000)
     try {
       const options = entry ? {method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(entry)} : {}
-      const res = await fetch(scoreEndpoint + '?day=' + day, {...options, signal: controller.signal})
+      const res = await fetch(endpoint + '?day=' + today, {...options, signal: controller.signal})
       if (!res.ok) throw Error()
       const bins = await res.json()
       if (Object.entries(bins).some(([k,n]) => !Number.isInteger(+k) || +k < 0 || +k > maximum || !Number.isSafeInteger(n) || n < 1)) throw Error()
@@ -157,16 +161,18 @@ function comparison(value, entry) {
     } catch { show({}, 'Scores unavailable') }
     finally { clearTimeout(timeout); busy = false }
   }
-  if (scoreEndpoint) load()
+  if (endpoint) load()
   else show()
 }
 
 $('#rules').onclick = () => dialog('How to play',
   '<ol class="steps"><li><strong>Answer fast.</strong> Each case has ' + TIME + ' seconds. Type one answer and press Operate.</li>' +
   '<li><strong>Go rare.</strong> Every correct answer heals the patient, but rarer answers earn finer surgery and more points.</li>' +
-  '<li><strong>Climb the ranks.</strong> Your first round each day adds to your career, from Average person through Med student to Chief of surgery.</li></ol>' +
+  '<li><strong>Play ranked.</strong> Today’s list is ranked. Beat the par for your league to raise your surgeon rating (SR), from Bronze to Legend.</li>' +
+  '<li><strong>Collect specimens.</strong> Correct answers can leave a jar for your shelf. Rarer answers drop more often and find rarer jars. The robot always drops one.</li>' +
+  '<li><strong>Catch up.</strong> The archive holds every past list. Archived rounds bank career points and specimens, but not rating.</li></ol>' +
   '<ol class="procedures">' + procedureList() + '</ol>' +
-  (scoreEndpoint ? '<p class="small">Your first daily total and a random round ID are saved for the shared chart. Typed answers stay here.</p>' : '') +
+  (scoreEndpoint ? '<p class="small">Your first daily total and a random round ID are saved for the shared chart.</p>' : '') +
   '<p class="small">Small typos are forgiven. Tap the theatre to skip an animation. Relaxed mode on the start screen turns the timer off.</p>')
 
 const relaxedBox = $('#relaxed')
@@ -240,8 +246,8 @@ function board() {
 
 // ---------- timer ----------
 const timer = { left: TIME, running: false, last: 0, whole: TIME }
-function startTimer() {
-  timer.left = TIME; timer.whole = TIME; timer.running = !relaxed; timer.last = performance.now()
+function startTimer(left = TIME) {
+  timer.left = left; timer.whole = Math.ceil(left); timer.running = !relaxed; timer.last = performance.now()
   $('#timer').hidden = relaxed
   drawTimer()
 }
@@ -259,7 +265,7 @@ function clockFrame(now) {
   if (!timer.running || modal.open || document.hidden) return
   timer.left = Math.max(0, timer.left - dt)
   const whole = Math.ceil(timer.left)
-  if (whole !== timer.whole) { timer.whole = whole; if (whole <= 5 && whole > 0) tick() }
+  if (whole !== timer.whole) { timer.whole = whole; saveRun(); if (whole <= 5 && whole > 0) tick() }
   drawTimer()
   if (timer.left === 0) finish(null, 'timeout')
 }
@@ -297,11 +303,12 @@ function enter(el) {
 }
 
 // ---------- the round ----------
-function ask(i) {
+function ask(i, left = TIME) {
   current = i; phase = 'ask'
   for (const id of ['#start', '#results', '#reveal', '#fast']) $(id).hidden = true
   const q = round[i]
-  $('#topic').textContent = 'Case ' + (i + 1) + ' of ' + round.length + ' · ' + q.topic
+  const label = mode === 'archive' ? dayLabel(playDay, 'short') + ' archive · ' : mode === 'practice' ? 'Practice · ' : ''
+  $('#topic').textContent = label + 'Case ' + (i + 1) + ' of ' + round.length + ' · ' + q.topic
   $('#prompt').textContent = q.prompt
   input.value = ''
   $('.input').classList.remove('lit')
@@ -312,7 +319,8 @@ function ask(i) {
   dots(); board()
   theatre.start(q.art)
   frame()
-  startTimer()
+  startTimer(left)
+  saveRun()
   input.focus({ preventScroll: true })
 }
 
@@ -379,7 +387,10 @@ function finish(answer, status) {
   if (phase !== 'ask') return
   phase = 'operating'
   timer.running = false
-  entries[current] = { answer, status, typed: input.value.trim() }
+  const e = entries[current] = { answer, status, typed: input.value.trim() }
+  // The specimen roll is seeded by player, day and case, so a reload can't reroll it.
+  if (answer && banks()) e.drop = rollSpecimen(player().seed, playDay, current, tiers.indexOf(answer.tier))
+  saveRun()
   if (answer) aura(answer.tier)
   input.blur()
   $('#entry').hidden = true
@@ -485,7 +496,7 @@ function reveal(i) {
     body = '<p>A common answer was <strong>' + esc(q.answers[0][1]) + '</strong>. The rarest: <strong>' + rarest.map(esc).join(' or ') + '</strong>.</p>'
   }
   const el = $('#reveal')
-  el.innerHTML = '<div class="head">' + head + '</div>' + rarity(t) + body +
+  el.innerHTML = '<div class="head">' + head + '</div>' + (e.drop ? foundCard(e.drop, i) : '') + rarity(t) + body +
     '<button id="answers">' + icon('list') + 'All ' + q.answers.length + ' accepted answers' + icon('chevron') + '</button>' +
     '<button class="primary" id="next">' + (last ? 'See results' : 'Next case') + icon('arrow') + '</button>'
   enter(el)
@@ -493,6 +504,7 @@ function reveal(i) {
   $('#answers').onclick = () => showAnswers(i)
   $('#next').onclick = () => last ? results() : ask(i + 1)
   $('#next').focus({ preventScroll: true })
+  if (e.drop) { stockShelf(); discovery(e.drop) }
 }
 
 // How far up the six procedures this answer climbed.
@@ -512,11 +524,13 @@ function showAnswers(i) {
   bindKey(q)
 }
 
-function rankName() { return rankFor(career.points).rank.name }
+function rankName() { return rankFor(careerPoints(player())).rank.name }
 function shareText() {
-  return 'Helix · Operating theatre · ' + dateLabel + '\n' +
+  const { rating } = ratingOf(player()), found = entries.filter(e => e.drop).map(e => specimenById[e.drop.id])
+  return 'Helix · Operating theatre · ' + dateLabel + (mode === 'archive' ? ' (archive)' : mode === 'practice' ? ' (practice)' : '') + '\n' +
     entries.map(e => e.answer ? e.answer.tier.emoji : '⬜').join('') + '\n' +
-    points(total()) + ' / ' + points(maximum) + ' pts · ' + rankName()
+    points(total()) + ' / ' + points(maximum) + ' pts · ' + rankName() + (mode === 'ranked' ? ' · ' + leagueFor(rating).league.name + ' ' + points(rating) + ' SR' : '') +
+    (found.length ? '\n🫙 ' + found.map(s => s.name + ' (' + GRADES[s.grade].name + ')').join(', ') : '')
 }
 
 function results() {
@@ -528,31 +542,48 @@ function results() {
   dots(); board()
   theatre.idle()
   frame()
-  // Re-read before banking so another open tab can't count a replay.
-  try {
-    const stored = JSON.parse(localStorage.getItem('helix-career'))
-    if (stored && stored.lastDay >= career.lastDay) career = stored
-  } catch {}
-  let gained = 0
-  const firstToday = career.lastDay == null || career.lastDay < day
-  if (firstToday) {
-    gained = total()
-    career.points += gained
-    career.robots += entries.filter(e => e.answer?.tier === tiers.at(-1)).length
-    career.lastDay = day
-    career.submission = scoreEndpoint ? {
-      token: Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join(''),
-      total: gained
-    } : null
-    saveCareer()
+  const before = ratingOf(player()), careerBefore = careerPoints(player())
+  let bankedNow = false, kept = null, sync = null
+  if (banks()) {
+    const res = account.bank({ day: playDay, mode, tiers: entries.map(outcome), labels: entries.map(e => e.answer?.label || ''),
+      at: Date.now(), drops: entries.map(e => e.drop).filter(Boolean) })
+    bankedNow = res.banked; kept = res.result; sync = res.synced
+  }
+  store.set('helix-run', null)
+  const after = ratingOf(player())
+  const gained = bankedNow ? careerPoints(player()) - careerBefore : 0
+  // Anonymous total for the shared score curve: one per browser per day.
+  let curve = store.get('helix-curve')
+  if (bankedNow && mode === 'ranked' && scoreEndpoint) {
+    curve = { day: today, token: Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join(''), total: total() }
+    store.set('helix-curve', curve)
   }
   const answered = entries.filter(e => e.answer)
   const best = answered.reduce((d, e) => Math.max(d, tiers.indexOf(e.answer.tier)), -1)
+  const found = bankedNow ? entries.filter(e => e.drop).map(e => e.drop) : []
+  const chips = []
+  if (bankedNow && mode === 'ranked') {
+    const L = leagueFor(after.rating), delta = after.rating - before.rating
+    const st = playStreak(player(), today)
+    chips.push('<button class="gain-chip" data-open="ranked" style="--c:' + L.league.color + ';--i:' + L.league.ink + '"><i>' + icon('shield') + '</i><span><small>' +
+      (after.games <= RATING.placements ? 'Placement ' + after.games + '/' + RATING.placements : L.league.name) + '</small><strong>' + points(after.rating) + ' SR</strong></span>' +
+      '<b class="' + (delta < 0 ? 'down' : 'up') + '">' + (delta < 0 ? '−' + -delta : '+' + delta) + '</b></button>')
+    chips.push('<button class="gain-chip" data-open="profile" style="--c:#ff7a2f;--i:#2e1200"><i>' + icon('flame') + '</i><span><small>Streak</small><strong>' + st.current + (st.current === 1 ? ' day' : ' days') + '</strong></span></button>')
+  }
+  if (found.length) chips.push('<button class="gain-chip haul" data-open="specimens">' + found.slice(0, 3).map(d => jarSVG(specimenById[d.id], { gilded: d.gilded })).join('') +
+    '<span><small>Specimens</small><strong>+' + found.length + '</strong></span></button>')
+  if (account.boards && playDay === today && player().results[today]?.mode === 'ranked') {
+    chips.push('<button class="gain-chip" data-open="board" style="--c:#4b5cff;--i:#fff"><i>' + icon('trophy') + '</i><span><small>Today</small><strong id="standing">…</strong></span></button>')
+  }
+  const note = mode === 'practice' ? 'Practice round. Nothing banked.' :
+    !bankedNow ? 'This list was already banked at ' + points(kept.score) + ' pts, so this round was practice.' :
+    mode === 'archive' ? 'Archive round banked. Rating only changes on today’s list.' : ''
   const sheet = $('#results .sheet')
-  sheet.innerHTML = '<div class="summary"><p class="when">' + icon('calendar') + dateLabel + ' · Theatre list</p>' +
+  sheet.innerHTML = '<div class="summary"><p class="when">' + icon('calendar') + dateLabel + ' · ' + (mode === 'archive' ? 'Archive' : mode === 'practice' ? 'Practice' : 'Ranked') + '</p>' +
     '<h2 class="total">' + points(total()) + ' <span>/ ' + points(maximum) + ' pts</span></h2>' +
     '<p class="lede">' + (best < 0 ? 'No operations this time. Try again for a rare answer.' :
-      answered.length + ' of ' + round.length + ' patients treated. Best: ' + badge(tiers[best])) + '</p><button class="comparison" aria-label="Score comparison and details"></button></div>' +
+      answered.length + ' of ' + round.length + ' patients treated. Best: ' + badge(tiers[best])) + '</p>' + (note ? '<p class="small banked">' + note + '</p>' : '') +
+    '<button class="comparison" aria-label="Score comparison and details"></button></div>' +
     '<div class="case-list"><h3>Case breakdown <small>Select a case to review</small></h3><ol class="schedule">' + entries.map((e, i) => {
       const t = e.answer?.tier
       return '<li><button data-i="' + i + '" aria-label="Case ' + (i + 1) + ', ' + esc(round[i].name) + ': ' + (t ? t.name + ', ' + t.points + ' points' : e.status === 'timeout' ? 'out of time' : 'referred') + '. Show answers">' +
@@ -561,21 +592,36 @@ function results() {
         '<i class="mini-case" style="--c:' + (t?.color || '#e7eeee') + ';--i:' + (t?.ink || '#52666a') + '">' +
         icon(t?.icon || (e.status === 'timeout' ? 'clock' : 'skipIcon')) + (t?.points || 0) + '</i></button></li>'
     }).join('') + '</ol></div>' +
-    '<div class="career">' + careerCard(firstToday ? gained || undefined : 0) + '</div>' +
-    '<div class="actions"><button id="share">' + icon('copy') + 'Copy</button><button class="primary" id="replay">' + icon('again') + 'Play again</button></div>' +
+    '<div class="progress">' + (chips.length ? '<div class="gains">' + chips.join('') + '</div>' : '') +
+    '<div class="career">' + careerCard(bankedNow ? gained || undefined : 0) + '</div></div>' +
+    '<div class="actions"><button id="share">' + icon('copy') + '<span>Copy</span></button><button id="lobby">' + icon('list') + '<span>Lobby</span></button>' +
+    '<button class="primary" id="replay">' + icon('again') + 'Play again</button></div>' +
     '<p class="next">' + icon('clock') + 'New list in <span id="countdown"></span></p>'
-  comparison(total(), career.lastDay === day ? career.submission : null)
+  comparison(total(), playDay === today && curve?.day === today ? { token: curve.token, total: curve.total } : null)
   enter($('#results'))
   clock()
   sheet.querySelectorAll('.schedule button').forEach(b => {
     b.onclick = () => showAnswers(+b.dataset.i)
   })
   $('#share').onclick = async () => {
-    try { await navigator.clipboard.writeText(shareText()); $('#share').innerHTML = icon('copy') + 'Copied' }
+    try { await navigator.clipboard.writeText(shareText()); $('#share').innerHTML = icon('copy') + '<span>Copied</span>' }
     catch { dialog('Your result', '<textarea readonly rows="4">' + esc(shareText()) + '</textarea>'); $('#body textarea').select() }
   }
-  $('#replay').onclick = () => restart()
+  $('#replay').onclick = () => begin(playDay)
+  $('#lobby').onclick = lobby
+  stockShelf()
+  renderAvatar()
+  if ($('#standing')) (sync || Promise.resolve()).then(standing)
   sheet.focus({ preventScroll: true })
+}
+// Today's position on the shared leaderboard, filled in once it loads.
+async function standing() {
+  try {
+    const data = await account.board(today)
+    const el = $('#standing')
+    if (el && data?.you) el.textContent = '#' + data.you.rank + ' of ' + points(data.count)
+    else if (el) el.textContent = 'Leaderboard'
+  } catch { if ($('#standing')) $('#standing').textContent = 'Leaderboard' }
 }
 
 function clock() {
@@ -586,19 +632,327 @@ function clock() {
 }
 setInterval(clock, 1000)
 
-function restart() {
-  if (Math.floor((Date.now() - Date.UTC(2026, 11, 13)) / 86400000) !== day) {
-    location.reload()
-    return
-  }
+// ---------- starting, resuming and the start screen ----------
+// A banking round in progress is saved after every step. Reloading resumes
+// it, so the only way past a hard case is to answer it.
+function saveRun() {
+  if (phase !== 'ask' && phase !== 'operating' && phase !== 'reveal') return
+  store.set('helix-run', {
+    day: playDay, mode, current, left: Math.ceil(timer.left),
+    entries: entries.map(e => e.status ? { t: e.answer ? tiers.indexOf(e.answer.tier) : null, label: e.answer?.label || '', corrected: !!e.answer?.corrected,
+      status: e.status, typed: e.typed || '', drop: e.drop || null } : null),
+  })
+}
+function loadRun() {
+  const run = store.get('helix-run')
+  if (!run || !Number.isInteger(run.day) || run.day < ARCHIVE_FROM || run.day > today || !Array.isArray(run.entries) || run.entries.length !== round.length) return null
+  if (!['ranked', 'archive', 'practice'].includes(run.mode)) return null
+  if (run.mode !== 'practice' && player().results[run.day]) run.mode = 'practice'
+  if (run.mode === 'ranked' && run.day !== today) run.mode = 'archive'
+  run.current = Number.isInteger(run.current) ? run.current : 0
+  run.left = Number.isFinite(run.left) ? Math.min(TIME, run.left) : TIME
+  run.entries = run.entries.map(x => {
+    if (!x || !['answered', 'skipped', 'timeout'].includes(x.status)) return null
+    const t = x.status === 'answered' && Number.isInteger(x.t) && x.t >= 0 && x.t < tiers.length ? x.t : null
+    return { t, label: String(x.label || '').slice(0, 80), corrected: !!x.corrected, status: x.status === 'answered' && t === null ? 'skipped' : x.status,
+      typed: String(x.typed || '').slice(0, 90), drop: run.mode !== 'practice' && t !== null && specimenById[x.drop?.id] ? { ...x.drop, grade: specimenById[x.drop.id].grade } : null }
+  })
+  return run
+}
+function begin(n, run = null) {
+  if (dayNumber() !== today) { location.reload(); return }
+  playDay = n
+  round = dailyCases(n)
+  dateLabel = dayLabel(n)
+  mode = player().results[n] ? 'practice' : n === today ? 'ranked' : 'archive'
   cancelAnimationFrame(scoreFrame)
   entries = round.map(() => ({}))
-  shown = 0
-  $('#score strong').textContent = '0'
-  ask(0)
+  let at = 0, left = TIME
+  if (run) {
+    mode = run.mode
+    entries = run.entries.map(x => x ? { answer: x.t !== null ? { label: x.label, tier: tiers[x.t], corrected: x.corrected } : null, status: x.status, typed: x.typed, drop: x.drop } : {})
+    at = entries.findIndex(e => !e.status)
+    if (at === run.current) left = Math.max(5, run.left)
+  }
+  shown = total()
+  $('#score strong').textContent = points(shown)
+  theatre.start(round[Math.max(0, at)].art)
+  if (modal.open) modal.close()
+  if (at < 0) { results(); return }
+  ask(at, left)
 }
-$('#play').onclick = restart
+// Back to the start screen: the hub, the archive and today's list.
+function lobby() {
+  phase = 'start'
+  for (const id of ['#results', '#reveal', '#entry', '#fast', '#score', '#dots']) $(id).hidden = true
+  playDay = today; round = dailyCases(today); dateLabel = dayLabel(today)
+  mode = player().results[today] ? 'practice' : 'ranked'
+  entries = round.map(() => ({}))
+  dots(); board()
+  theatre.start(round[0].art)
+  theatre.idle()
+  renderStart()
+  enter($('#start'))
+  frame()
+}
+function play() {
+  const run = loadRun()
+  begin(run ? run.day : today, run)
+}
+// Starting another list while a banking round is unfinished would let a
+// player abandon a bad round, so finish that one first.
+function startDay(n) {
+  const run = loadRun()
+  if (run && run.day === n) return begin(n, run)
+  if (run && run.mode !== 'practice') {
+    const next = run.entries.findIndex(e => !e) + 1
+    dialog('Finish your round first', '<p>Your ' + (run.mode === 'ranked' ? 'ranked round' : dayLabel(run.day) + ' archive round') + ' is still in theatre. Finish it before starting another list.</p>' +
+      '<button class="primary" id="resumeRun">' + (next ? 'Resume case ' + next : 'See results') + icon('arrow') + '</button>')
+    $('#resumeRun').onclick = () => begin(run.day, run)
+    return
+  }
+  begin(n)
+}
+$('#play').onclick = play
 dots(); board()
+// ---------- start screen, header and shelf ----------
+const initials = handle => handle.replace(/^dr\.?\s+/i, '').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?'
+const tile = (kind, name, colours, label, value) => '<button class="tile" data-open="' + kind + '"' +
+  (colours ? ' style="--c:' + colours.color + ';--i:' + colours.ink + '"' : '') + '><i>' + icon(name) + '</i><span><small>' + label + '</small><strong>' + value + '</strong></span></button>'
+function renderStart() {
+  const p = player(), run = loadRun(), done = p.results[today]
+  const { rating } = ratingOf(p), L = leagueFor(rating)
+  const st = playStreak(p, today)
+  $('.when time').textContent = dayLabel(today)
+  $('.when span').innerHTML = st.current ? icon('flame') + st.current + '-day streak' : 'Daily challenge'
+  let unplayed = 0
+  for (let n = ARCHIVE_FROM; n < today; n++) if (!p.results[n]) unplayed++
+  $('#hub').innerHTML =
+    tile('ranked', 'shield', L.league, 'Ranked', done?.mode === 'ranked' ? 'Played · ' + points(rating) + ' SR' : L.league.name + ' · ' + points(rating) + ' SR') +
+    tile('career', 'star', { color: '#2fb5a3', ink: '#fff' }, 'Career', esc(rankFor(careerPoints(p)).rank.name)) +
+    tile('specimens', 'jar', { color: '#a43dff', ink: '#fff' }, 'Specimens', Object.keys(collectionOf(p)).length + ' of ' + SPECIMENS.length) +
+    tile('archive', 'calendar', { color: '#17b4f2', ink: '#03283a' }, 'Archive', unplayed ? unplayed + ' lists to play' : 'All caught up')
+  const next = run ? run.entries.findIndex(e => !e) + 1 : 0
+  $('#play').innerHTML = (run ? (next ? 'Resume case ' + next : 'See results') : done ? 'Practise today’s list' : 'Scrub in') + icon('arrow')
+  $('.welcome .lede').textContent = run && run.mode !== 'practice' ? (run.mode === 'ranked' ? 'Your ranked round is still in theatre. Pick up where you left off.' : 'Your ' + dayLabel(run.day) + ' archive round is still in theatre.') :
+    done ? 'Today’s ranked round is banked at ' + points(done.score) + ' pts. Practise it, or catch up in the archive.' :
+    'Seven medical questions. Rarer answers unlock bigger procedures and rarer specimens.'
+}
+function renderAvatar() {
+  const p = player(), L = leagueFor(ratingOf(p).rating).league
+  $('#me b').textContent = initials(p.handle)
+  $('#me').style.setProperty('--c', L.color)
+  $('#me').title = p.handle + ' · ' + L.name + (account.kind === 'local' ? '' : ' · synced')
+  $('#me').classList.toggle('synced', account.kind !== 'local')
+}
+// The twenty best jars for the theatre cupboard, plus any found this round.
+function stockShelf() {
+  const jars = collectionOf(player())
+  for (const e of phase === 'results' ? [] : entries) if (e.drop) {
+    const j = jars[e.drop.id] ||= { count: 0, gilded: 0, first: playDay }
+    j.count++; if (e.drop.gilded) j.gilded++
+  }
+  theatre.shelf(Object.entries(jars).map(([id, j]) => ({ id, gilded: j.gilded > 0, grade: specimenById[id].grade, first: j.first }))
+    .sort((a, b) => b.grade - a.grade || b.gilded - a.gilded || a.first - b.first).slice(0, 20))
+}
+
+// ---------- specimens ----------
+function foundCard(drop, i) {
+  const spec = specimenById[drop.id], grade = GRADES[spec.grade]
+  const before = (collectionOf(player())[drop.id]?.count || 0) + entries.slice(0, i).filter(x => x.drop?.id === drop.id).length
+  return '<button class="found" data-open="specimens" data-spec="' + spec.id + '" style="--g:' + grade.color + '">' + jarSVG(spec, { gilded: drop.gilded }) +
+    '<span><small>' + (drop.gilded ? 'Gilded ' : '') + grade.name + ' specimen found</small><strong>' + esc(spec.name) + '</strong></span>' +
+    '<b>' + (before ? '×' + (before + 1) : 'New') + '</b></button>'
+}
+// Epic and better finds, and every gilded jar, get a moment of their own.
+function discovery(drop) {
+  const spec = specimenById[drop.id], grade = GRADES[spec.grade]
+  if (sound) (spec.grade >= 3 || drop.gilded ? sounds.cheer : sounds.chime)()
+  if (reducedMotion.matches || (spec.grade < 3 && !drop.gilded)) return
+  const add = (cls, html, frames, options) => {
+    const el = document.createElement('div')
+    el.className = 'fx ' + cls + (spec.rainbow ? ' rainbow' : '')
+    el.style.cssText = '--c:' + grade.color + ';--glow:' + (spec.glow || grade.color)
+    el.innerHTML = html
+    stage.append(el)
+    el.animate(frames, { fill: 'both', ...options }).onfinish = () => el.remove()
+  }
+  add('flash discovery', '', [{ opacity: 0 }, { opacity: .9, offset: .12 }, { opacity: 0 }], { duration: 1400 })
+  add('banner discovery', jarSVG(spec, { gilded: drop.gilded }) + '<small>' + (drop.gilded ? 'Gilded ' : '') + grade.name + ' specimen</small><strong>' + esc(spec.name) + '</strong>',
+    [{ transform: 'translate(-50%,-50%) scale(.4)', opacity: 0, easing: 'cubic-bezier(.2,1.5,.4,1)' },
+      { transform: 'translate(-50%,-50%) scale(1.05)', opacity: 1, offset: .12 },
+      { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .2 },
+      { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .85 },
+      { transform: 'translate(-50%,-50%) scale(1.04)', opacity: 0 }], { duration: spec.grade >= 5 ? 4200 : 3000, easing: 'linear' })
+}
+function openSpecimens(focus) {
+  const jars = collectionOf(player())
+  const found = Object.keys(jars).length, gilded = Object.values(jars).filter(j => j.gilded).length
+  dialog('Specimens', '<p class="small">' + found + ' of ' + SPECIMENS.length + ' found' + (gilded ? ' · ' + gilded + ' gilded' : '') +
+    '. Correct answers on a banked round can drop a jar. Rarer answers drop more often and find rarer jars. The robot always drops one.</p>' +
+    '<div class="bar"><i style="width:' + (found / SPECIMENS.length * 100).toFixed(1) + '%"></i></div>' +
+    GRADES.map((g, k) => {
+      const set = SPECIMENS.filter(s => s.grade === k), have = set.filter(s => jars[s.id]).length
+      return '<section class="grade" style="--g:' + g.color + '"><h3>' + g.name + '<span>' + have + ' / ' + set.length + '</span></h3><div class="jars">' + set.map(s => {
+        const j = jars[s.id]
+        return '<button class="jarcard' + (j ? '' : ' locked') + '" data-spec="' + s.id + '">' + jarSVG(s, { gilded: j?.gilded > 0, locked: !j }) +
+          '<span>' + (j ? esc(s.name) : '???') + '</span>' + (j?.count > 1 ? '<b>×' + j.count + '</b>' : '') + '</button>'
+      }).join('') + '</div></section>'
+    }).join('') +
+    '<details class="odds"><summary>Drop rates</summary><table><thead><tr><th>Answer</th><th>Jar</th><th>Epic or better</th><th>Mythic</th></tr></thead><tbody>' +
+    tiers.map((t, k) => '<tr><td>' + badge(t) + '</td><td>' + percent(SPECIMEN_DATA.dropChance[k]) + '</td><td>' + percent(dropOdds(k, 3) + dropOdds(k, 4) + dropOdds(k, 5)) +
+      '</td><td>' + oneIn(dropOdds(k, 5)) + '</td></tr>').join('') +
+    '</tbody></table><p class="small">One jar in ' + Math.round(1 / SPECIMEN_DATA.gilded) + ' is gilded. Each roll is fixed by your profile, the day and the case, so reloading doesn’t change it.</p></details>')
+  for (const b of $('#body').querySelectorAll('.jarcard')) b.onclick = () => specimenDetail(b.dataset.spec)
+  if (focus) specimenDetail(focus)
+}
+const percent = x => (x * 100 >= 10 ? Math.round(x * 100) : +(x * 100).toFixed(1)) + '%'
+const oneIn = x => '1 in ' + points(Math.round(1 / x))
+function specimenDetail(id) {
+  const spec = specimenById[id], g = GRADES[spec.grade], j = collectionOf(player())[id]
+  const robot = dropOdds(tiers.length - 1, spec.grade) / SPECIMENS.filter(s => s.grade === spec.grade).length
+  dialog(j ? spec.name : 'Undiscovered', '<button class="back" id="jarBack">' + icon('back') + 'Specimens</button>' +
+    '<div class="specimen" style="--g:' + g.color + '">' + jarSVG(spec, { gilded: j?.gilded > 0, locked: !j }) +
+    '<div><span class="grade-tag">' + g.name + '</span>' + (j ? '<p>' + esc(spec.note) + '</p><p class="small">Found ' + j.count + (j.count === 1 ? ' time' : ' times') +
+      (j.gilded ? ', ' + j.gilded + ' gilded' : '') + '. First on ' + dayLabel(j.first) + '.</p>' :
+      '<p>Still out there.</p>') + '<p class="small">Chance from one robotic answer: ' + oneIn(robot) + '.</p></div></div>')
+  $('#jarBack').onclick = () => openSpecimens()
+}
+
+// ---------- ranked and leaderboards ----------
+function sparkline(history) {
+  const list = [RATING.start, ...history.map(h => h.after)].slice(-31)
+  if (list.length < 3) return ''
+  const lo = Math.min(...list) - 20, hi = Math.max(...list) + 20
+  const x = i => 4 + i * 312 / (list.length - 1), y = v => 64 - (v - lo) / (hi - lo) * 56
+  const line = list.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('')
+  const bands = LEAGUES.filter(l => l.min > lo && l.min < hi).map(l => '<path d="M4 ' + y(l.min).toFixed(1) + 'H316" stroke="' + l.color + '" stroke-dasharray="3 4"/>').join('')
+  return '<svg class="spark" viewBox="0 0 320 70" role="img" aria-label="Rating over your last ' + (list.length - 1) + ' ranked rounds">' + bands +
+    '<path d="' + line + 'L' + x(list.length - 1) + ' 70H4Z" fill="currentColor" opacity=".12" stroke="none"/><path d="' + line + '" stroke-width="2.5"/>' +
+    '<circle cx="' + x(list.length - 1) + '" cy="' + y(list.at(-1)) + '" r="4" fill="currentColor"/></svg>'
+}
+function openRanked() {
+  const p = player(), { rating, games, history } = ratingOf(p), L = leagueFor(rating)
+  const into = L.next ? (rating - Math.max(L.league.min, RATING.start - 300)) / (L.next.min - Math.max(L.league.min, RATING.start - 300)) : 1
+  const done = p.results[today]
+  dialog('Ranked', '<div class="league" style="--c:' + L.league.color + ';--i:' + L.league.ink + '"><i>' + icon('shield') + '</i><div><small>' +
+    (games < RATING.placements ? 'Placement · ' + games + ' of ' + RATING.placements + ' rounds' : 'Your league') + '</small><strong>' + L.league.name + '</strong></div><b>' + points(rating) + '<small>SR</small></b></div>' +
+    '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, into * 100)).toFixed(1) + '%;background:' + L.league.color + '"></i></div>' +
+    '<p class="small">' + (L.next ? points(L.next.min - rating) + ' SR to ' + L.next.name : 'Top league reached') + ' · Par for your rating: <strong>' + Math.round(par(rating)) + ' pts</strong>' +
+    (done?.mode === 'ranked' ? ' · Today’s round is banked' : ' · Today’s list is open') + '</p>' + sparkline(history) +
+    (history.length ? '<ol class="recent">' + history.slice(-6).reverse().map(h => '<li><span>' + dayLabel(h.day, 'short') + '</span><strong>' + points(h.score) + ' pts</strong><small>par ' + h.par + '</small><b class="' +
+      (h.delta < 0 ? 'down' : 'up') + '">' + (h.delta < 0 ? '−' + -h.delta : '+' + h.delta) + '</b></li>').join('') + '</ol>' : '<p>Play today’s list to start your placement rounds.</p>') +
+    (account.boards ? '<div class="actions"><button class="secondary" data-open="board">' + icon('trophy') + 'Today’s board</button><button class="secondary" data-open="ladder">' + icon('shield') + 'Top surgeons</button></div>' :
+      '<p class="small">Your rating is kept on this device. Shared leaderboards appear when the game runs on a Helix server or syncs with your Claude account.</p>') +
+    '<details><summary>How rating works</summary><p>Each ranked round is measured against par for your rating. Beat par to gain SR; fall short and you lose up to 30. Par rises as you climb, so your rating settles where your usual score is par. Your first ' +
+    RATING.placements + ' rounds are placements and move twice as far. Only the first round you finish on today’s list is ranked.</p><ol class="leagues">' +
+    LEAGUES.map(l => '<li' + (l === L.league ? ' aria-current="true"' : '') + ' style="--c:' + l.color + ';--i:' + l.ink + '"><i>' + icon('shield') + '</i><strong>' + l.name + '</strong><span>' + (l.min ? points(l.min) + '+ SR' : 'Start') + '</span></li>').join('') +
+    '</ol></details>')
+}
+async function openBoard(which = 'day') {
+  const n = which === 'day' ? today : null
+  dialog(which === 'day' ? 'Today’s leaderboard' : 'Top surgeons', '<div class="tabs" role="tablist">' +
+    '<button role="tab" data-board="day" aria-selected="' + (which === 'day') + '">' + icon('trophy') + 'Today</button>' +
+    '<button role="tab" data-board="ladder" aria-selected="' + (which !== 'day') + '">' + icon('shield') + 'Ladder</button></div><div id="boardBody"><p class="small">Loading…</p></div>')
+  for (const b of $('#body').querySelectorAll('[data-board]')) b.onclick = () => openBoard(b.dataset.board)
+  const ticket = openBoard.ticket = {}
+  let html
+  try {
+    const data = n !== null ? await account.board(n) : await account.ladder()
+    if (!data) html = '<p>Leaderboards need a shared copy of the game: a Helix server account, or the artifact opened with a Claude account that can save to it.</p>'
+    else if (!data.entries.length) html = '<p>' + (n !== null ? 'No ranked rounds yet today. Be the first.' : 'No ranked rounds yet.') + '</p>'
+    else {
+      const row = e => '<li class="' + (e.you ? 'you' : '') + '"><b>' + e.rank + '</b><span>' + esc(e.handle) + (e.you ? ' <small>you</small>' : '') + '</span>' +
+        (n !== null ? '<em>' + points(e.score) + ' pts</em>' : '<em style="--c:' + leagueFor(e.rating).league.color + '">' + points(e.rating) + ' SR<small>' + leagueFor(e.rating).league.name + '</small></em>') + '</li>'
+      html = '<p class="small">' + points(data.count) + (data.count === 1 ? ' surgeon' : ' surgeons') + (n !== null ? ' on today’s ranked list.' : ' with a rating.') + '</p><ol class="leaders">' +
+        data.entries.map(row).join('') + (data.you && !data.entries.some(e => e.you) ? '<li class="gap">⋯</li>' + row(data.you) : '') + '</ol>'
+    }
+  } catch (e) { html = '<p>Couldn’t load the leaderboard. ' + esc(e.message || '') + '</p>' }
+  if (openBoard.ticket === ticket && $('#boardBody')) $('#boardBody').innerHTML = html
+}
+
+// ---------- archive ----------
+function openArchive() {
+  const p = player(), months = new Map()
+  let unplayed = 0
+  for (let n = today - 1; n >= ARCHIVE_FROM; n--) {
+    const d = dayDate(n), key = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    if (!months.has(key)) months.set(key, [])
+    const r = p.results[n], top = r ? Math.max(...r.tiers) : -1
+    if (!r) unplayed++
+    months.get(key).push('<button class="day' + (r ? ' played' : '') + (n < 0 ? ' pre' : '') + '" data-day="' + n + '"' + (top >= 0 ? ' style="--c:' + tiers[top].color + ';--i:' + tiers[top].ink + '"' : '') +
+      ' aria-label="' + dayLabel(n) + (r ? ', ' + r.score + ' points' : ', not played') + '"><small>' + d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }) + '</small><strong>' + d.getUTCDate() + '</strong><em>' +
+      (r ? r.score : 'New') + '</em>' + (r?.drops.length ? '<i>' + icon('jar') + '</i>' : '') + '</button>')
+  }
+  dialog('Archive', '<p class="small">' + (unplayed ? unplayed + ' of ' + (today - ARCHIVE_FROM) + ' past lists still to play.' : 'You’ve played every past list.') +
+    ' Archived rounds bank career points and specimens, not rating. Lists before the December 13 launch are preseason.</p>' +
+    [...months].map(([m, cells]) => '<section class="month"><h3>' + m + '</h3><div class="days">' + cells.join('') + '</div></section>').join(''))
+  for (const b of $('#body').querySelectorAll('.day')) b.onclick = () => archiveDetail(+b.dataset.day)
+}
+function archiveDetail(n) {
+  const r = player().results[n], list = dailyCases(n)
+  dialog(dayLabel(n), '<button class="back" id="archiveBack">' + icon('back') + 'Archive</button>' +
+    '<p>' + (r ? 'You scored <strong>' + points(r.score) + ' pts</strong> on this list' + (r.mode === 'ranked' ? ' in ranked' : '') + '. Replays are practice.' :
+      (n < 0 ? 'A preseason list. ' : '') + 'Not played yet. Your first round banks career points and specimens.') + '</p>' +
+    '<ol class="topics">' + list.map((q, i) => '<li' + (r && r.tiers[i] >= 0 ? ' style="--c:' + tiers[r.tiers[i]].color + '"' : '') + '>' + esc(q.name) + '</li>').join('') + '</ol>' +
+    '<button class="primary" id="playDay">' + (r ? 'Replay as practice' : 'Play this list') + icon('arrow') + '</button>')
+  $('#archiveBack').onclick = openArchive
+  $('#playDay').onclick = () => startDay(n)
+}
+
+// ---------- profile and accounts ----------
+function openProfile() {
+  const p = player(), s = profileStats(p), st = playStreak(p, today), L = leagueFor(ratingOf(p).rating).league
+  const where = account.kind === 'server' ? 'Signed in as ' + esc(account.user) : account.kind === 'cloud' ? 'Synced with your Claude account' : 'Guest · saved on this device'
+  const top = Math.max(1, ...s.counts)
+  dialog('Your profile', '<div class="who"><span class="avatar big" style="--c:' + L.color + '"><b>' + esc(initials(p.handle)) + '</b></span><div><strong>' + esc(p.handle) + '</strong><small>' +
+    icon(account.kind === 'local' ? 'user' : 'cloud') + where + '</small></div></div>' +
+    (account.status ? '<p class="small notice">' + esc(account.status) + '</p>' : '') +
+    '<form class="field" id="handleForm"><label for="handle">Display name on leaderboards</label><div class="row"><input id="handle" maxlength="24" value="' + esc(p.handle) +
+    '" autocomplete="nickname" spellcheck="false"><button class="secondary">Save</button></div><p class="small err" role="alert"></p></form>' +
+    '<div class="stats">' + [['Rounds', s.rounds], ['Best', points(s.best)], ['Average', Math.round(s.mean)], ['Robots', s.robots], ['Streak', st.current], ['Best streak', st.best],
+      ['Career pts', points(careerPoints(p))], ['Specimens', Object.keys(collectionOf(p)).length + '/' + SPECIMENS.length]].map(([k, v]) => '<div><strong>' + v + '</strong><small>' + k + '</small></div>').join('') + '</div>' +
+    '<div class="spread" aria-label="Answers by procedure">' + tiers.map((t, k) => '<div style="--c:' + t.color + ';--i:' + t.ink + '"><i style="height:' + (8 + s.counts[k] / top * 56).toFixed(1) + 'px"></i><b>' + s.counts[k] + '</b>' + icon(t.icon) + '</div>').join('') + '</div>' +
+    (account.canSignIn ? (account.kind === 'server' ? '<button class="secondary" id="signOut">Sign out</button>' :
+      '<form class="field" id="signIn"><label>Helix account</label><input id="name" placeholder="Name" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20">' +
+      '<input id="password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" maxlength="200"><p class="small err" role="alert"></p>' +
+      '<div class="row"><button class="secondary" value="in">Sign in</button><button class="primary" value="up">Create account</button></div>' +
+      '<p class="small">Rounds you played here as a guest move into the account.</p></form>') : '') +
+    (account.kind === 'server' ? '' : '<details class="transfer"><summary>' + (account.kind === 'local' ? 'Move progress to another device' : 'Bring in a guest save') + '</summary>' +
+      (account.kind === 'local' ? '<p class="small">Copy this code, then paste it on the other device. It holds your rounds, jars and name.</p><textarea id="code" readonly rows="3"></textarea><button class="secondary" id="copyCode">' + icon('copy') + 'Copy code</button>' : '') +
+      '<label for="paste" class="small">Paste a save code to merge it here</label><textarea id="paste" rows="2" spellcheck="false"></textarea><button class="secondary" id="loadCode">Merge code</button><p class="small err" role="alert" id="codeErr"></p></details>'))
+  $('#handleForm').onsubmit = async e => {
+    e.preventDefault()
+    try { await account.setHandle($('#handle').value); openProfile() } catch (err) { $('#handleForm .err').textContent = err.message }
+  }
+  if ($('#signOut')) $('#signOut').onclick = async () => { await account.signOut(); openProfile() }
+  if ($('#signIn')) $('#signIn').onsubmit = async e => {
+    e.preventDefault()
+    const create = e.submitter?.value === 'up', err = $('#signIn .err')
+    err.textContent = create ? 'Creating account…' : 'Signing in…'
+    try { await account.signIn($('#name').value, $('#password').value, create); openProfile() } catch (x) { err.textContent = x.message }
+  }
+  if ($('#code')) $('#code').value = encodeSave(p)
+  if ($('#copyCode')) $('#copyCode').onclick = async () => {
+    try { await navigator.clipboard.writeText($('#code').value); $('#copyCode').innerHTML = icon('copy') + 'Copied' } catch { $('#code').select() }
+  }
+  if ($('#loadCode')) $('#loadCode').onclick = async () => {
+    try { await account.importSave($('#paste').value); openProfile() } catch (x) { $('#codeErr').textContent = x.message || 'That code didn’t work.' }
+  }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-open]')
+  if (!b || b.closest('#body .jarcard')) return
+  const open = { ranked: openRanked, career: openCareer, specimens: () => openSpecimens(b.dataset.spec), archive: openArchive, board: () => openBoard('day'), ladder: () => openBoard('ladder'), profile: openProfile }
+  open[b.dataset.open]?.()
+})
+$('#me').onclick = openProfile
+account.on(() => {
+  renderAvatar()
+  if (phase === 'start') renderStart()
+  stockShelf()
+})
 // Night shift: a dark theatre and interface. Follows the device until chosen.
 let nightShift = matchMedia('(prefers-color-scheme: dark)').matches
 try { const saved = localStorage.getItem('helix-night'); if (saved) nightShift = saved === '1' } catch {}
@@ -620,4 +974,7 @@ applyShift()
 
 theatre.start(round[0].art)
 theatre.idle()
+renderStart()
+renderAvatar()
+stockShelf()
 fitViewport()

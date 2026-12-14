@@ -26,6 +26,14 @@
   <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.2-4.2"/></symbol>
   <symbol id="moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
   <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2.8 19.5 6v5.6c0 4.6-3.2 8.2-7.5 9.6-4.3-1.4-7.5-5-7.5-9.6V6z"/><path d="m8.6 11.8 2.3 2.3 4.6-4.6"/></symbol>
+  <symbol id="jar" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="4" rx="1.5"/><path d="M7 7h10v12a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 19z"/><path d="M10 14c1-2 3-2 4 0s-1 4-2 3-3-1-2-3z"/></symbol>
+  <symbol id="flame" viewBox="0 0 24 24"><path d="M12 21.5c-4 0-6.8-2.6-6.8-6.3 0-3.4 2.6-5.4 3.6-8.7 2.2 1.4 3.2 3.4 3.2 5.2 1-.8 1.6-2 1.7-3.4 2.4 1.8 4.1 4.2 4.1 7 0 3.6-2.6 6.2-5.8 6.2z"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.6 4.4M16 6h3.5a3 3 0 0 1-3.6 4.4M12 13v4M8.5 20.5h7M10 17h4l.5 3.5h-5z"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 7 18.5z"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
   <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="operate" viewBox="0 0 24 24"><path d="M3 21 13.5 10.5M13.5 10.5c2.5-3 5-5.5 7.5-6.5-1 2.5-3.5 5-6.5 7.5z"/></symbol>
   <symbol id="tierAid" viewBox="0 0 24 24"><rect x="2.5" y="8.5" width="19" height="7" rx="3.5" transform="rotate(-40 12 12)"/><path d="M10.6 10.6h.01M13.4 13.4h.01M13.4 10.6h.01M10.6 13.4h.01"/></symbol>
@@ -40,6 +48,7 @@
   <div id="dots" role="list" aria-label="Theatre list progress" hidden></div>
   <div id="score" aria-live="polite" hidden><strong>0</strong><span>pts</span></div>
   <div class="tools">
+    <button id="me" class="avatar" aria-label="Your profile" title="Your profile"><b></b></button>
     <button id="rules" aria-label="How to play"><svg><use href="#help"/></svg><span>How to play</span></button>
     <button id="night" class="icon" aria-label="Night shift" aria-pressed="false" title="Night shift"><svg><use href="#moon"/></svg></button>
     <button id="audio" class="icon" aria-label="Sound" aria-pressed="false" title="Turn sound on"><svg><use href="#muted"/></svg></button>
@@ -79,7 +88,7 @@
       <p class="lede">Seven medical questions. Rarer answers unlock bigger procedures.</p>
     </div>
     <ol class="procedures" id="procedures" aria-label="Procedures and points"></ol>
-    <div class="career" id="career"></div>
+    <div class="hub" id="hub"></div>
     <label class="switch"><input type="checkbox" role="switch" id="relaxed"><span></span>Relaxed mode<small id="pace">30s per case</small></label>
     <button class="primary big" id="play">Scrub in<svg><use href="#arrow"/></svg></button>
   </section>
@@ -94,6 +103,9 @@
 </dialog>
 <script src="demo.js"></script>
 <script src="questions.js"></script>
+<script src="specimens.js"></script>
+<script src="profile.js"></script>
+<script src="account.js"></script>
 <script src="scores.js"></script>
 <script src="paint.js"></script>
 <script src="figures.js"></script>
