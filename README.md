@@ -17,9 +17,11 @@ Answer seven open-ended medical trivia questions each day. You have 30 seconds p
 | Microsurgery | 100 | The microscope lights up as two vessels are joined |
 | Robotic | 150 | Four arms unfold while the camera circles the table |
 
-The 21 prompts cover topics including anatomy, infections, chronic illnesses, compounds, hormones and nutrition. Each has 32–170 listed answers plus synonyms, from everyday words to specialist terms. Point values are set in advance. One or two answers per case earn 150 points.
+**Question sets.** There are 35 prompts in five themed sets of seven: **The body**, **Illness**, **How it works**, **Chemistry & food** and **The hospital**. Each prompt lists every answer that could reasonably apply, from 60 to 300 per prompt and about 5,400 in all, plus synonyms, abbreviations, brand names and British and American spellings. The answers form a pyramid: the easy tiers hold the most answers and the rarer tiers fewer, down to one or two robotic answers. Point values are set in advance.
 
-Autocorrect forgives typos, swapped letters, plurals, British and American spellings, sound-alike spellings such as *numonia*, and filler words such as *disease* or *the*. A two-letter correction must keep the first letter, so a typo cannot turn into a different real answer. When a typo sits between two answers, the game offers both instead of guessing. The answer card says when an answer was autocorrected.
+The ranked **Daily mix** takes one case from each set, so every day mixes themes. Switch to any set from **Question set** on the start screen to play its seven cases as practice. Sets keep a personal best but don’t change your rating, career or specimens.
+
+Autocorrect is lenient. It forgives typos, swapped letters, plurals, British and American spellings, spellings by ear such as *numonia* or *diebeetis*, unfinished words such as *acetamin*, any word order, filler words such as *disease* or *the*, number words such as *type one*, and the main word of a longer name such as *ACL* or *growth*. A fix of two or more letters must keep the first letter, so a typo cannot turn into a different real answer. When a typo sits between two answers, the game offers both instead of guessing. The answer card says when an answer was autocorrected.
 
 A correct answer sends out a ring of light, sparks and a points badge in the tier's colour. Rarer tiers get a bigger burst, and the robot gets every colour. During any procedure the room dims and the lamp pools on the table in the tier colour. A robotic answer adds a slow-motion beat with a gold sweep and a banner.
 
@@ -66,7 +68,7 @@ The server also keeps the anonymous daily score curve. The game sends the first 
 
 ## Development
 
-- `questions.js` holds the daily rotation and answer lists. A comma separates answers and a slash adds an alias. The six rows run from 10 to 150 points.
+- `questions.js` holds the five question sets and the daily rotation. A comma separates answers and a slash adds an alias. The six rows run from 10 to 150 points, and each row must hold fewer answers than the one before.
 - `demo.js` defines the procedures, ranks and typo matching. `scores.js` calculates score distributions and draws the chart.
 - `specimens.js` lists the jars and drop odds and rolls each drop. `server.py` reads the same table and repeats the roll.
 - `profile.js` derives rating, leagues, streaks, career points and the collection from banked rounds, and merges profiles. `account.js` stores the profile on the device, a Helix server or a Claude account.

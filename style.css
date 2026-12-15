@@ -839,3 +839,18 @@ dialog h3{font-size:15px;font-weight:800;margin:0 0 8px}
 :root[data-shift=night] .down{color:#ff7a9a}
 :root[data-shift=night] .jarcard.locked svg.jar{opacity:.6}
 .sheet .progress .career{grid-area:auto}
+
+/* Question sets */
+.tile.wide{grid-column:1/-1}
+.tile em{margin-left:auto;display:flex;align-items:center;gap:4px;font-style:normal;font-size:12.5px;font-weight:700;color:var(--muted)}
+.tile em svg{width:16px;height:16px}
+.sets{display:grid;gap:8px}
+.set-option{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:12px;width:100%;padding:10px 12px;border-radius:14px;background:var(--wash);text-align:left;justify-content:stretch}
+.set-option:hover{background:color-mix(in srgb,var(--c) 12%,var(--wash))}
+.set-option[aria-pressed=true]{background:color-mix(in srgb,var(--c) 10%,var(--paper));box-shadow:inset 0 0 0 2px var(--c)}
+.set-option i{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--shine);color:var(--i);box-shadow:inset 0 -2px 0 #0002,inset 0 1px 0 #fff5}
+.set-option i svg{width:22px;height:22px;stroke-width:2.1}
+.set-option span{display:grid;gap:2px;line-height:1.25;min-width:0}
+.set-option strong{font-size:15.5px}
+.set-option small{font-size:12.5px;color:var(--muted);text-wrap:pretty}
+.set-option em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--muted);white-space:nowrap}

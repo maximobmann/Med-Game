@@ -9,6 +9,9 @@ const today = dayNumber()
 // The list being played: today's ranked list, an archived day, or practice.
 // The first finished round of each day banks; later rounds are practice.
 let playDay = today, mode = 'ranked'
+// The set picked on the start screen, and the set in theatre (null for the
+// ranked daily mix). Themed sets are practice rounds.
+let chosenSet = null, listSet = null
 let round = dailyCases(playDay)
 let dateLabel = dayLabel(playDay)
 const maximum = tiers.at(-1).points * round.length
@@ -20,6 +23,7 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } },
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} },
 }
+chosenSet = setById(store.get('helix-set'))?.id || null
 const player = () => account.profile
 const banks = () => mode !== 'practice'
 const outcome = e => e.answer ? tiers.indexOf(e.answer.tier) : e.status === 'timeout' ? -2 : -1
@@ -118,7 +122,7 @@ document.addEventListener('click', e => { if (e.target.closest('.rank')) openCar
 
 function comparison(value, entry) {
   const box = $('.comparison')
-  const endpoint = playDay === today ? scoreEndpoint : null
+  const endpoint = playDay === today && !listSet ? scoreEndpoint : null
   const reference = distribution(round)
   const model = compareScores(reference, value)
   let busy = false
@@ -170,10 +174,11 @@ $('#rules').onclick = () => dialog('How to play',
   '<li><strong>Go rare.</strong> Every correct answer heals the patient, but rarer answers earn finer surgery and more points.</li>' +
   '<li><strong>Play ranked.</strong> Today’s list is ranked. Beat the par for your league to raise your surgeon rating (SR), from Bronze to Legend.</li>' +
   '<li><strong>Collect specimens.</strong> Correct answers can leave a jar for your shelf. Rarer answers drop more often and find rarer jars. The robot always drops one.</li>' +
-  '<li><strong>Catch up.</strong> The archive holds every past list. Archived rounds bank career points and specimens, but not rating.</li></ol>' +
+  '<li><strong>Catch up.</strong> The archive holds every past list. Archived rounds bank career points and specimens, but not rating.</li>' +
+  '<li><strong>Switch sets.</strong> Five themed sets of seven cases are there to practise any time: the body, illness, how it works, chemistry & food, and the hospital.</li></ol>' +
   '<ol class="procedures">' + procedureList() + '</ol>' +
   (scoreEndpoint ? '<p class="small">Your first daily total and a random round ID are saved for the shared chart.</p>' : '') +
-  '<p class="small">Small typos are forgiven. Tap the theatre to skip an animation. Relaxed mode on the start screen turns the timer off.</p>')
+  '<p class="small">Autocorrect forgives typos, unfinished words and spellings by ear. Tap the theatre to skip an animation. Relaxed mode on the start screen turns the timer off.</p>')
 
 const relaxedBox = $('#relaxed')
 relaxedBox.checked = relaxed
@@ -307,7 +312,7 @@ function ask(i, left = TIME) {
   current = i; phase = 'ask'
   for (const id of ['#start', '#results', '#reveal', '#fast']) $(id).hidden = true
   const q = round[i]
-  const label = mode === 'archive' ? dayLabel(playDay, 'short') + ' archive · ' : mode === 'practice' ? 'Practice · ' : ''
+  const label = listSet ? setById(listSet).name + ' · ' : mode === 'archive' ? dayLabel(playDay, 'short') + ' archive · ' : mode === 'practice' ? 'Practice · ' : ''
   $('#topic').textContent = label + 'Case ' + (i + 1) + ' of ' + round.length + ' · ' + q.topic
   $('#prompt').textContent = q.prompt
   input.value = ''
@@ -527,7 +532,7 @@ function showAnswers(i) {
 function rankName() { return rankFor(careerPoints(player())).rank.name }
 function shareText() {
   const { rating } = ratingOf(player()), found = entries.filter(e => e.drop).map(e => specimenById[e.drop.id])
-  return 'Helix · Operating theatre · ' + dateLabel + (mode === 'archive' ? ' (archive)' : mode === 'practice' ? ' (practice)' : '') + '\n' +
+  return 'Helix · Operating theatre · ' + (listSet ? dateLabel + ' set' : dateLabel + (mode === 'archive' ? ' (archive)' : mode === 'practice' ? ' (practice)' : '')) + '\n' +
     entries.map(e => e.answer ? e.answer.tier.emoji : '⬜').join('') + '\n' +
     points(total()) + ' / ' + points(maximum) + ' pts · ' + rankName() + (mode === 'ranked' ? ' · ' + leagueFor(rating).league.name + ' ' + points(rating) + ' SR' : '') +
     (found.length ? '\n🫙 ' + found.map(s => s.name + ' (' + GRADES[s.grade].name + ')').join(', ') : '')
@@ -572,10 +577,16 @@ function results() {
   }
   if (found.length) chips.push('<button class="gain-chip haul" data-open="specimens">' + found.slice(0, 3).map(d => jarSVG(specimenById[d.id], { gilded: d.gilded })).join('') +
     '<span><small>Specimens</small><strong>+' + found.length + '</strong></span></button>')
+  if (listSet) {
+    const S = setById(listSet), bests = store.get('helix-set-best') || {}, prev = Number.isInteger(bests[listSet]) ? bests[listSet] : null
+    if (prev === null || total() > prev) { bests[listSet] = total(); store.set('helix-set-best', bests) }
+    chips.push('<button class="gain-chip" data-open="sets" style="--c:' + S.color + ';--i:' + S.ink + '"><i>' + icon(S.icon) + '</i><span><small>' +
+      (prev === null ? 'First score' : total() > prev ? 'New best' : 'Set best') + '</small><strong>' + points(Math.max(prev ?? 0, total())) + ' pts</strong></span></button>')
+  }
   if (account.boards && playDay === today && player().results[today]?.mode === 'ranked') {
     chips.push('<button class="gain-chip" data-open="board" style="--c:#4b5cff;--i:#fff"><i>' + icon('trophy') + '</i><span><small>Today</small><strong id="standing">…</strong></span></button>')
   }
-  const note = mode === 'practice' ? 'Practice round. Nothing banked.' :
+  const note = listSet ? 'Practice set. Rating, career and specimens come from the ranked Daily mix.' : mode === 'practice' ? 'Practice round. Nothing banked.' :
     !bankedNow ? 'This list was already banked at ' + points(kept.score) + ' pts, so this round was practice.' :
     mode === 'archive' ? 'Archive round banked. Rating only changes on today’s list.' : ''
   const sheet = $('#results .sheet')
@@ -607,7 +618,7 @@ function results() {
     try { await navigator.clipboard.writeText(shareText()); $('#share').innerHTML = icon('copy') + '<span>Copied</span>' }
     catch { dialog('Your result', '<textarea readonly rows="4">' + esc(shareText()) + '</textarea>'); $('#body textarea').select() }
   }
-  $('#replay').onclick = () => begin(playDay)
+  $('#replay').onclick = () => begin(playDay, null, listSet)
   $('#lobby').onclick = lobby
   stockShelf()
   renderAvatar()
@@ -638,7 +649,7 @@ setInterval(clock, 1000)
 function saveRun() {
   if (phase !== 'ask' && phase !== 'operating' && phase !== 'reveal') return
   store.set('helix-run', {
-    day: playDay, mode, current, left: Math.ceil(timer.left),
+    day: playDay, mode, set: listSet, current, left: Math.ceil(timer.left),
     entries: entries.map(e => e.status ? { t: e.answer ? tiers.indexOf(e.answer.tier) : null, label: e.answer?.label || '', corrected: !!e.answer?.corrected,
       status: e.status, typed: e.typed || '', drop: e.drop || null } : null),
   })
@@ -647,6 +658,9 @@ function loadRun() {
   const run = store.get('helix-run')
   if (!run || !Number.isInteger(run.day) || run.day < ARCHIVE_FROM || run.day > today || !Array.isArray(run.entries) || run.entries.length !== round.length) return null
   if (!['ranked', 'archive', 'practice'].includes(run.mode)) return null
+  run.set = run.set == null ? null : setById(run.set)?.id
+  if (run.set === undefined) return null
+  if (run.set) run.mode = 'practice'
   if (run.mode !== 'practice' && player().results[run.day]) run.mode = 'practice'
   if (run.mode === 'ranked' && run.day !== today) run.mode = 'archive'
   run.current = Number.isInteger(run.current) ? run.current : 0
@@ -659,12 +673,13 @@ function loadRun() {
   })
   return run
 }
-function begin(n, run = null) {
+function begin(n, run = null, set = run?.set || null) {
   if (dayNumber() !== today) { location.reload(); return }
   playDay = n
-  round = dailyCases(n)
-  dateLabel = dayLabel(n)
-  mode = player().results[n] ? 'practice' : n === today ? 'ranked' : 'archive'
+  listSet = setById(set)?.id || null
+  round = listSet ? setById(listSet).cases : dailyCases(n)
+  dateLabel = listSet ? setById(listSet).name : dayLabel(n)
+  mode = listSet || player().results[n] ? 'practice' : n === today ? 'ranked' : 'archive'
   cancelAnimationFrame(scoreFrame)
   entries = round.map(() => ({}))
   let at = 0, left = TIME
@@ -685,7 +700,7 @@ function begin(n, run = null) {
 function lobby() {
   phase = 'start'
   for (const id of ['#results', '#reveal', '#entry', '#fast', '#score', '#dots']) $(id).hidden = true
-  playDay = today; round = dailyCases(today); dateLabel = dayLabel(today)
+  playDay = today; listSet = null; round = dailyCases(today); dateLabel = dayLabel(today)
   mode = player().results[today] ? 'practice' : 'ranked'
   entries = round.map(() => ({}))
   dots(); board()
@@ -695,9 +710,12 @@ function lobby() {
   enter($('#start'))
   frame()
 }
+// A banking round always resumes. A practice round resumes only if it is
+// the list picked on the start screen.
+const resumable = run => run && (run.mode !== 'practice' || run.set === chosenSet) ? run : null
 function play() {
-  const run = loadRun()
-  begin(run ? run.day : today, run)
+  const run = resumable(loadRun())
+  begin(run ? run.day : today, run, run ? run.set : chosenSet)
 }
 // Starting another list while a banking round is unfinished would let a
 // player abandon a bad round, so finish that one first.
@@ -732,9 +750,14 @@ function renderStart() {
     tile('career', 'star', { color: '#2fb5a3', ink: '#fff' }, 'Career', esc(rankFor(careerPoints(p)).rank.name)) +
     tile('specimens', 'jar', { color: '#a43dff', ink: '#fff' }, 'Specimens', Object.keys(collectionOf(p)).length + ' of ' + SPECIMENS.length) +
     tile('archive', 'calendar', { color: '#17b4f2', ink: '#03283a' }, 'Archive', unplayed ? unplayed + ' lists to play' : 'All caught up')
-  const next = run ? run.entries.findIndex(e => !e) + 1 : 0
-  $('#play').innerHTML = (run ? (next ? 'Resume case ' + next : 'See results') : done ? 'Practise today’s list' : 'Scrub in') + icon('arrow')
+  const S = setById(chosenSet), pick = S || MIX
+  $('#hub').insertAdjacentHTML('beforeend', '<button class="tile wide" data-open="sets" style="--c:' + pick.color + ';--i:' + pick.ink + '"><i>' + icon(pick.icon) + '</i><span><small>Question set</small><strong>' +
+    esc(pick.name) + '</strong></span><em>' + (S ? 'Practice' : 'Ranked') + icon('chevron') + '</em></button>')
+  const live = resumable(run)
+  const next = live ? live.entries.findIndex(e => !e) + 1 : 0
+  $('#play').innerHTML = (live ? (next ? 'Resume case ' + next : 'See results') : S ? 'Play ' + esc(S.name) : done ? 'Practise today’s list' : 'Scrub in') + icon('arrow')
   $('.welcome .lede').textContent = run && run.mode !== 'practice' ? (run.mode === 'ranked' ? 'Your ranked round is still in theatre. Pick up where you left off.' : 'Your ' + dayLabel(run.day) + ' archive round is still in theatre.') :
+    S ? S.blurb + ' A practice set: your rating only moves on the Daily mix.' :
     done ? 'Today’s ranked round is banked at ' + points(done.score) + ' pts. Practise it, or catch up in the archive.' :
     'Seven medical questions. Rarer answers unlock bigger procedures and rarer specimens.'
 }
@@ -901,6 +924,27 @@ function archiveDetail(n) {
 }
 
 // ---------- profile and accounts ----------
+// ---------- question sets ----------
+const MIX = { id: null, name: 'Daily mix', icon: 'setMix', color: '#4b5cff', ink: '#ffffff', blurb: 'One case from each set, new every day.' }
+function openSets() {
+  const bests = store.get('helix-set-best') || {}
+  const option = (S, cases, tag) => '<button class="set-option" data-set="' + (S.id || '') + '" aria-pressed="' + (chosenSet === S.id) + '" style="--c:' + S.color + ';--i:' + S.ink + '">' +
+    '<i>' + icon(S.icon) + '</i><span><strong>' + esc(S.name) + '</strong><small>' + esc(cases) + '</small></span><em>' + tag + '</em></button>'
+  const count = S => S.cases.reduce((n, q) => n + q.answers.length, 0)
+  dialog('Question sets',
+    '<div class="sets">' + option(MIX, MIX.blurb + ' Rating, career and specimens.', 'Ranked') +
+    QUESTION_SETS.map(S => option(S, S.cases.map(q => q.name).join(' · '),
+      Number.isInteger(bests[S.id]) ? 'Best ' + points(bests[S.id]) : points(count(S)) + ' answers')).join('') + '</div>' +
+    '<p class="small">Each set is seven cases you can replay any time as practice. The ranked Daily mix takes one case from each set and changes every day.</p>')
+  $('#body').querySelectorAll('.set-option').forEach(b => b.onclick = () => {
+    chosenSet = setById(b.dataset.set)?.id || null
+    store.set('helix-set', chosenSet)
+    modal.close()
+    if (phase === 'start') renderStart()
+    else if (phase === 'results') { lobby() }
+  })
+}
+
 function openProfile() {
   const p = player(), s = profileStats(p), st = playStreak(p, today), L = leagueFor(ratingOf(p).rating).league
   const where = account.kind === 'server' ? 'Signed in as ' + esc(account.user) : account.kind === 'cloud' ? 'Synced with your Claude account' : 'Guest · saved on this device'
@@ -944,7 +988,7 @@ function openProfile() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-open]')
   if (!b || b.closest('#body .jarcard')) return
-  const open = { ranked: openRanked, career: openCareer, specimens: () => openSpecimens(b.dataset.spec), archive: openArchive, board: () => openBoard('day'), ladder: () => openBoard('ladder'), profile: openProfile }
+  const open = { ranked: openRanked, career: openCareer, specimens: () => openSpecimens(b.dataset.spec), archive: openArchive, board: () => openBoard('day'), ladder: () => openBoard('ladder'), profile: openProfile, sets: openSets }
   open[b.dataset.open]?.()
 })
 $('#me').onclick = openProfile
